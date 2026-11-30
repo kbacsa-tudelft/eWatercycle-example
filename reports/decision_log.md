@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason | Alternatives considered | Decided by |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | GTSM raw zips are not kept: each monthly global zip (~249 MB) is cut to the Zeeland/North Sea points, then deleted; request, checksum and retrieval date go in `SOURCE.md` | Saves ~18 GB of global data no run uses; the data can be downloaded again from the CDS | Keep all zips in `data/raw/` under DVC (spec section 3) | Owner |
+| 2026-11-30 | GTSM at 10-min resolution for 2018-2023 (~18 GB download) | Matches gauge data and the 10-min BMI exchange interval | Hourly (~3 GB) | Owner |
 | 2026-11-27 | Build ESMF v8.9.1 + esmpy from source in the venv (`scripts/build_esmf.sh`) | ewatercycle 2.6.0 imports esmvaltool -> esmf_regrid -> esmpy at `import ewatercycle.models`; esmpy is conda-only. Spec section 6 assumption (venv works without ESMValCore) is false | Conda env via micromamba (eWaterCycle's official route); stub esmpy | Owner |
 | 2026-11-27 | Install `esmvaltool` 2.15 via pip | Required for `import ewatercycle.models` (see above) | Conda env | Agent |
 | 2026-11-27 | `environment/build-constraints.txt` caps setuptools<81 at build time | `paegan` (ewatercycle -> pyoos -> paegan) has only a setup.py sdist importing `pkg_resources`, removed in setuptools 81 | Fork/patch pyoos | Agent |
