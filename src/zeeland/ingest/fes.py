@@ -107,6 +107,7 @@ def main() -> None:
     parser.add_argument("--list", action="store_true", help="list remote files, download nothing")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    logging.getLogger("asyncssh").setLevel(logging.WARNING)  # its INFO lines include the login
     files = ingest(args.version, args.root, args.list)
     if args.list:
         print("\n".join(files) or "(no files: check root path or product access)")
