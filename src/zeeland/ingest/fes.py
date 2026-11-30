@@ -52,8 +52,9 @@ async def _walk(sftp: asyncssh.SFTPClient, path: str) -> list[str]:
     return sorted(files)
 
 
-async def _run(version: str, root: str, list_only: bool, out: Path) -> list[str]:
-    cred = require_env("AVISO_USER", "AVISO_PASSWORD")
+async def _run(
+    version: str, root: str, list_only: bool, out: Path, cred: dict[str, str]
+) -> list[str]:
     remote = posixpath.join(root, FOLDERS[version])
     async with asyncssh.connect(
         HOST,
@@ -79,8 +80,9 @@ async def _run(version: str, root: str, list_only: bool, out: Path) -> list[str]
 
 
 def ingest(version: str, root: str = ROOT, list_only: bool = False) -> list[str]:
+    cred = require_env("AVISO_USER", "AVISO_PASSWORD")
     out = source_dir(SOURCE)
-    files = asyncio.run(_run(version, root, list_only, out))
+    files = asyncio.run(_run(version, root, list_only, out, cred))
     if not list_only:
         write_source_md(
             out / version,
