@@ -1,0 +1,38 @@
+# Master dataset build configuration (Phase 2). Changes here change the build: bump the version.
+
+period:
+  start: "2018-01-01"
+  end: "2024-01-01"  # exclusive
+
+# Role per RWS gauge: forcing or validation, never both (the build fails otherwise).
+# Default: every gauge validates; the model is forced at /boundary, not at gauges.
+stations:
+  vlissingen: validation
+  terneuzen: validation
+  hansweert: validation
+  rilland.bath: validation
+  oosterschelde.roompotsluis.buiten: validation
+  stavenisse: validation
+  cadzand.2: validation
+  westkapelle: validation
+  brouwersdam.brouwershavensegat.2: validation
+
+# Provisional open boundary (replace with the Phase 4 grid boundary): west edge at 2.5 E from
+# the French/Belgian coast north to 52.0 N, then the north edge east to near Hoek van Holland.
+# Points are placed every `spacing_km` along the line (WGS84 lon, lat vertices).
+boundary:
+  line: [[2.5, 51.10], [2.5, 52.0], [4.05, 52.0]]
+  spacing_km: 10.0
+  gtsm_max_distance_km: 15.0
+  fes_version: fes2014
+
+# GTSM levels are relative to GTSM model mean sea level. Converted to NAP with one constant:
+# mean(measured gauge - nearest GTSM point) over the period, averaged over these gauges.
+datum:
+  gtsm_reference_gauges: [vlissingen, westkapelle, cadzand.2]
+
+qc:
+  spike_m: 0.5
+  spike_window: 7  # 10-min steps, centred running median
+  flat_steps: 12  # identical consecutive values (2 h)
+  valid_range_m: [-6.0, 7.0]
