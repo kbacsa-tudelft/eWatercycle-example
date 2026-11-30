@@ -91,11 +91,13 @@ def ingest(version: str, root: str = ROOT, list_only: bool = False) -> list[str]
             licence="AVISO licence (License_Aviso.pdf): available for all uses; check "
             "redistribution terms before sharing derived data",
             citation=CITATIONS[version],
-            units="As delivered (amplitude in cm, phase in degrees for FES; check file attributes)",
+            units="amplitude cm, phase degrees (verified in file attributes)",
             datum="Tidal elevation relative to mean sea level (no datum offset)",
             time_zone="Phases referenced to UTC / Greenwich",
-            notes="Global files, xz-compressed as delivered; cut to the North Sea in Phase 2. "
-            "Ocean tide only (no load tide, no currents).",
+            notes="Global 1/16 degree grid (lon 0-360), xz-compressed as delivered and verified "
+            "against the AVISO .sha256sum; FES2014 contains 34 constituents (2n2 ... t2, incl. "
+            "sa, ssa, m4, ms4, mn4). Cut to the North Sea in Phase 2. Ocean tide only (no load "
+            "tide, no currents).",
         )
     return files
 
