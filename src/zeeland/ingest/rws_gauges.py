@@ -35,7 +35,7 @@ STATIONS = [
     "stavenisse",
     "cadzand.2",
     "westkapelle",
-    "brouwershavensche.gat.08",
+    "brouwersdam.brouwershavensegat.2",
 ]
 
 COLUMNS = {
