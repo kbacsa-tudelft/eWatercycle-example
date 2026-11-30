@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason | Alternatives considered | Decided by |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | No GEBCO download | EMODnet DTM 2022 covers the model domain + 0.25 degree without gaps (0 NaN); spec uses GEBCO only beyond EMODnet coverage | GEBCO 2024 subset | Agent |
+| 2026-11-30 | Download both Melle (measured, tidal limit) and Schelle (computed total incl. tributaries) daily discharge from HIC KiWIS `hicws.vlaanderen.be`, datasource 4 | Spec's waterinfo.be route has no Scheldt discharge; HIC is the Flemish source. Choice of boundary series deferred to Phase 4 (tributaries enter downstream of Ghent) | Melle only | Agent |
 | 2026-11-30 | North Sea gauge `brouwersdam.brouwershavensegat.2` instead of `brouwershavensche.gat.08` | `brouwershavensche.gat.08` returns no 10-min water levels for 2018-2023; `.2` has data throughout and lies seaward of the Brouwersdam | `brouwersdam.brouwershavensegat.8` (has data, but further into the gat) | Agent |
 | 2026-11-30 | GTSM raw zips are not kept: each monthly global zip (~249 MB) is cut to the Zeeland/North Sea points, then deleted; request, checksum and retrieval date go in `SOURCE.md` | Saves ~18 GB of global data no run uses; the data can be downloaded again from the CDS | Keep all zips in `data/raw/` under DVC (spec section 3) | Owner |
 | 2026-11-30 | GTSM at 10-min resolution for 2018-2023 (~18 GB download) | Matches gauge data and the 10-min BMI exchange interval | Hourly (~3 GB) | Owner |
