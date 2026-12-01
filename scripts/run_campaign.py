@@ -1,0 +1,178 @@
+"""Run a campaign of SFINCS runs through eWaterCycle, in parallel, and store them in the master.
+
+Usage: python scripts/run_campaign.py campaigns/<name>.yaml [--no-write] [--cpus-per-run N]
+
+Campaign file:
+    name: calibration_2019
+    cpus_per_run: 4             # each run's container is pinned to its own block of CPUs
+    defaults: {start: "2019-02-26", end: "2019-05-01", spinup_days: 3, boundary: tide}
+    runs:
+      - {label: n0.020, parameters: {manning: 0.020}}
+      - {label: n0.024, parameters: {manning: 0.024}}
+
+Every run gets the next free run id (run_YYYYMMDD_NNN, today's date) and a directory
+runs/<run_id>/ with case/, model/, stations.nc, skill.json, run.log and a status file
+(queued, running, done, failed, stored). Runs go in parallel (CPU count // cpus_per_run at a
+time); only this parent process writes to the master, one run at a time, checking that the
+/stations checksum is unchanged. A summary goes to runs/<campaign name>.json.
+"""
+
+import argparse
+import copy
+import json
+import logging
+import os
+import re
+import traceback
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import UTC, datetime
+from multiprocessing import Manager
+from pathlib import Path
+
+import pandas as pd
+import xarray as xr
+import yaml
+
+from zeeland.analysis.harmonics import constituent_errors
+from zeeland.analysis.validation import compare
+from zeeland.ingest.common import REPO_ROOT
+from zeeland.master.io import group_checksum, open_master, validation_stations, write_run
+from zeeland.model.bathymetry import load_config
+from zeeland.model.sfincs import write_case
+from zeeland.model.sfincs_run import TOLERANCE_M, max_diff_to_his, provenance, run
+
+RUNS = REPO_ROOT / "runs"
+SPRING_NEAP = pd.Timedelta(days=14.77)
+
+
+def next_run_ids(n: int, today: str | None = None) -> list[str]:
+    """The next n unused run ids for today, looking at the master /runs and at runs/."""
+    today = today or datetime.now(UTC).strftime("%Y%m%d")
+    used = set(open_master()["runs"].children) | {p.name for p in RUNS.glob("run_*")}
+    numbers = [int(m.group(1)) for u in used if (m := re.match(rf"run_{today}_(\d{{3}})$", u))]
+    start = max(numbers, default=0) + 1
+    return [f"run_{today}_{i:03d}" for i in range(start, start + n)]
+
+
+def set_status(run_dir: Path, status: str) -> None:
+    (run_dir / "status").write_text(status + "\n")
+
+
+def skill(ds: xr.Dataset, spinup_days: float) -> dict:
+    """Water level statistics and M2/S2/M4 errors per station after the spin-up."""
+    t0 = pd.Timestamp(ds["time"].values[0]) + pd.Timedelta(days=spinup_days)
+    obs = validation_stations()
+    out = {}
+    for i, name in enumerate(ds["station_id"].values):
+        m = ds["water_level"].isel(station=i).to_series()
+        m = m[m.index >= t0]
+        o = obs["water_level"].isel(station=list(obs["station_id"].values).index(name))
+        o = o.sel(time=slice(m.index[0], m.index[-1])).to_series()
+        out[str(name)] = compare(m, o)
+        if m.index[-1] - m.index[0] >= SPRING_NEAP:  # constituents need a spring-neap cycle
+            out[str(name)] |= constituent_errors(m, o)
+    return out
+
+
+def run_one(spec: dict, run_dir: Path, slots) -> dict:
+    """Worker: write the case, run it through eWaterCycle on a free CPU slot, compute skill."""
+    log = logging.getLogger(spec["run_id"])
+    handler = logging.FileHandler(run_dir / "run.log")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    cpuset = slots.get()
+    try:
+        set_status(run_dir, "running")
+        cfg = load_config()
+        sfincs_cfg = copy.deepcopy(cfg["sfincs"])
+        sfincs_cfg["boundary"] = spec["boundary"]
+        sfincs_cfg["parameters"].update(spec.get("parameters", {}))
+        log.info("spec %s, cpus %s", json.dumps(spec), cpuset)
+        write_case(run_dir / "case", spec["start"], spec["end"], sfincs_cfg, cfg["crs"])
+        ds = run(run_dir / "case", run_dir / "model", cpuset=cpuset)
+        diff = max_diff_to_his(ds, run_dir / "model")
+        if diff > TOLERANCE_M:
+            raise RuntimeError(f"eWaterCycle vs sfincs_his.nc {diff:.3f} m > {TOLERANCE_M} m")
+        ds.attrs["his_check_max_diff_m"] = round(diff, 4)
+        ds.to_netcdf(run_dir / "stations.nc")
+        result = skill(ds, spec["spinup_days"])
+        (run_dir / "skill.json").write_text(json.dumps(result, indent=1) + "\n")
+        log.info("done in %s s, his check %.4f m", ds.attrs["wall_clock_s"], diff)
+        set_status(run_dir, "done")
+        return {"run_id": spec["run_id"], "ok": True}
+    except Exception:
+        log.error(traceback.format_exc())
+        set_status(run_dir, "failed")
+        return {"run_id": spec["run_id"], "ok": False}
+    finally:
+        slots.put(cpuset)
+
+
+def store(spec: dict, run_dir: Path, campaign: str) -> str:
+    """Parent only: write one finished run to the master, guarding /stations."""
+    before = group_checksum("stations")
+    ds = xr.open_dataset(run_dir / "stations.nc").load()
+    prov = provenance(run_dir / "case")
+    prov.update(
+        campaign=campaign,
+        label=spec.get("label", ""),
+        spinup_days=spec["spinup_days"],
+        his_check_max_diff_m=ds.attrs.get("his_check_max_diff_m", ""),
+        stations_sha256=before,
+    )
+    group = write_run(spec["run_id"], ds, prov)
+    if group_checksum("stations") != before:
+        raise RuntimeError(f"/stations changed while writing {spec['run_id']}")
+    set_status(run_dir, "stored")
+    return group
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("campaign", type=Path)
+    parser.add_argument("--no-write", action="store_true", help="do not store runs in the master")
+    parser.add_argument("--cpus-per-run", type=int)
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
+    camp = yaml.safe_load(args.campaign.read_text())
+    cfg = load_config()
+    defaults = {"spinup_days": cfg["sfincs"]["spinup_days"], "boundary": "tide"}
+    defaults |= camp.get("defaults", {})
+    specs = [defaults | r for r in camp["runs"]]
+    for spec, run_id in zip(specs, next_run_ids(len(specs)), strict=True):
+        spec["run_id"] = run_id
+
+    per_run = args.cpus_per_run or camp.get("cpus_per_run", 4)
+    n_slots = max(1, (os.cpu_count() or 1) // per_run)
+    manager = Manager()
+    slots = manager.Queue()
+    for k in range(n_slots):
+        slots.put(f"{k * per_run}-{(k + 1) * per_run - 1}")
+    logging.info("%s: %d runs, %d at a time on %d CPUs each", camp["name"], len(specs), n_slots,
+                 per_run)  # fmt: skip
+
+    summary = {"campaign": camp["name"], "started": datetime.now(UTC).isoformat(), "runs": []}
+    with ProcessPoolExecutor(max_workers=n_slots) as pool:
+        futures = {}
+        for spec in specs:
+            run_dir = RUNS / spec["run_id"]
+            run_dir.mkdir(parents=True)
+            set_status(run_dir, "queued")
+            futures[pool.submit(run_one, spec, run_dir, slots)] = spec
+        for fut in as_completed(futures):
+            spec, result = futures[fut], fut.result()
+            entry = {**spec, "ok": result["ok"]}
+            if result["ok"] and not args.no_write:
+                entry["group"] = store(spec, RUNS / spec["run_id"], camp["name"])
+            logging.info("%s %s: %s", spec["run_id"], spec.get("label", ""),
+                         entry.get("group", "ok" if result["ok"] else "FAILED"))  # fmt: skip
+            summary["runs"].append(entry)
+    summary["finished"] = datetime.now(UTC).isoformat()
+    (RUNS / f"{camp['name']}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    if not all(r["ok"] for r in summary["runs"]):
+        raise SystemExit("some runs failed; see runs/<run_id>/run.log")
+
+
+if __name__ == "__main__":
+    main()

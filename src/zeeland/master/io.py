@@ -3,6 +3,7 @@
 Runs go to /runs/<run_id> only; observations and forcing groups are never written here.
 """
 
+import hashlib
 import re
 from pathlib import Path
 
@@ -65,3 +66,14 @@ def write_run(run_id: str, ds: xr.Dataset, provenance: dict, path: Path = MASTER
     out.to_zarr(path, group=group, mode="w-", zarr_format=2, consolidated=False)
     zarr.consolidate_metadata(str(path))
     return f"/{group}"
+
+
+def group_checksum(group: str, path: Path = MASTER) -> str:
+    """sha256 over every file of a Zarr group (names and bytes), e.g. to prove /stations is
+    unchanged by a run (spec section 8)."""
+    h = hashlib.sha256()
+    root = Path(path) / group
+    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+        h.update(str(f.relative_to(root)).encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()

@@ -11,10 +11,12 @@ the model then runs in eWaterCycle's grpc4bmi SFINCS image.
 """
 
 import shutil
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from docker.errors import NotFound
 from ewatercycle.base.model import ContainerizedModel
 from ewatercycle.container import ContainerImage, start_container
 
@@ -32,8 +34,18 @@ def write_inp(path: Path, inp: dict[str, str]) -> None:
     path.write_text("".join(f"{k:<16}= {v}\n" for k, v in inp.items()))
 
 
+def _container(bmi):
+    """The docker container behind eWaterCycle's wrapped grpc4bmi client."""
+    while not hasattr(bmi, "container"):
+        bmi = bmi.origin
+    return bmi.container
+
+
 class Sfincs(ContainerizedModel):
     bmi_image: ContainerImage = ContainerImage(BMI_IMAGE)
+    # CPUs the container may use, e.g. "0-3" (docker cpuset). None = all. The image cannot take
+    # OMP_NUM_THREADS, so parallel runs are kept apart by pinning (scripts/run_campaign.py).
+    cpuset: str | None = None
 
     def _make_cfg_file(self, start_time: str | None = None, end_time: str | None = None):
         """Copy sfincs.inp and the input files it names into the config dir; optionally set
@@ -59,9 +71,19 @@ class Sfincs(ContainerizedModel):
 
     def _make_bmi_instance(self):
         # The case is copied into the config dir, so no other directories are mounted.
-        return start_container(
+        bmi = start_container(
             image=self.bmi_image, work_dir=self._cfg_dir, image_port=BMI_PORT, timeout=300
         )
+        if self.cpuset is not None:
+            _container(bmi).update(cpuset_cpus=self.cpuset)
+        return bmi
+
+    def finalize(self) -> None:
+        """Finalize, then remove the stopped container (grpc4bmi only stops it)."""
+        container = _container(self._bmi)
+        super().finalize()
+        with suppress(NotFound):
+            container.remove(force=True)
 
     def cell_indices(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """Index into `zs` of the active cell nearest to each (x, y) in model coordinates."""

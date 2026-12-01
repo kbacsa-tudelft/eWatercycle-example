@@ -32,12 +32,12 @@ DT_EXCHANGE = 600.0  # s
 TOLERANCE_M = 0.01
 
 
-def run(case: Path, out: Path) -> xr.Dataset:
+def run(case: Path, out: Path, cpuset: str | None = None) -> xr.Dataset:
     """Run `case` through eWaterCycle; water level at the validation stations every 10 min."""
     ps = ParameterSet(
         name=case.name, directory=case.resolve(), config="sfincs.inp", target_model="sfincs"
     )
-    model = Sfincs(parameter_set=ps)
+    model = Sfincs(parameter_set=ps, cpuset=cpuset)
     cfg_file, cfg_dir = model.setup(cfg_dir=str(out.resolve()))
     model.initialize(cfg_file)
     st = validation_stations()

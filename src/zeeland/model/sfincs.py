@@ -2,7 +2,8 @@
 
 SFINCS stands in for D-Flow FM until a Deltares build is available (see decision log). The case
 uses the regular 200 m domain grid (data/model/domain/domain_200m.nc) and is forced at the open
-boundary by the master `/boundary` water levels (GTSM total water level, m NAP).
+boundary from the master `/boundary` group, either tide only (`boundary: tide`, FES2014 tide on
+the point's mean level, see zeeland.model.tide) or total water level (`boundary: total`, GTSM).
 
 Usage: python -m zeeland.model.sfincs --start 2019-03-01 --days 7 --case runs/sfincs_case
 The case is run through eWaterCycle with `zeeland.model.sfincs_run`.
@@ -17,8 +18,9 @@ import xarray as xr
 from pyproj import Transformer
 
 from zeeland.ingest.common import REPO_ROOT
-from zeeland.master.io import forcing_window, validation_stations
+from zeeland.master.io import forcing_window, open_master, validation_stations
 from zeeland.model.bathymetry import load_config
+from zeeland.model.tide import tide_only_levels
 
 DOMAIN = REPO_ROOT / "data" / "model" / "domain" / "domain_200m.nc"
 
@@ -83,8 +85,13 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     np.savetxt(case / "sfincs.dep", bed, fmt="%.3f")
     np.savetxt(case / "sfincs.msk", mask, fmt="%d")
 
-    forcing = forcing_window(start, end)
-    points, wl = boundary_series(forcing["boundary"].to_dataset(), crs)
+    forcing = forcing_window(start, end)["boundary"].to_dataset()
+    points, wl = boundary_series(forcing, crs)
+    if sfincs_cfg["boundary"] == "tide":
+        mean_level = open_master()["boundary"]["water_level"].mean("time").load()
+        wl = tide_only_levels(forcing, mean_level, start, end)
+    elif sfincs_cfg["boundary"] != "total":
+        raise ValueError(f"sfincs.boundary must be 'tide' or 'total': {sfincs_cfg['boundary']!r}")
     np.savetxt(case / "sfincs.bnd", points, fmt="%.1f")
     tref = pd.Timestamp(start)
     seconds = (pd.DatetimeIndex(wl["time"].values) - tref).total_seconds().to_numpy()

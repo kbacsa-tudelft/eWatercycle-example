@@ -80,6 +80,7 @@ def master(tmp_path):
 
 def test_write_run_round_trip_and_guards(master):
     before = io.open_master(master)["stations"].to_dataset().load()
+    checksum = io.group_checksum("stations", master)
     run = xr.Dataset({"water_level": (("time",), np.ones(3))})
     assert io.write_run("run_20260101_001", run, {"model": "dummy"}, master) == (
         "/runs/run_20260101_001"
@@ -90,6 +91,7 @@ def test_write_run_round_trip_and_guards(master):
     np.testing.assert_array_equal(out["water_level"].values, np.ones(3))
     assert out.attrs["master_version"] == "0.0.1" and out.attrs["model"] == "dummy"
     xr.testing.assert_identical(tree["stations"].to_dataset().load(), before)
+    assert io.group_checksum("stations", master) == checksum
 
     with pytest.raises(FileExistsError):
         io.write_run("run_20260101_001", run, {}, master)
