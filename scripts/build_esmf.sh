@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build ESMF (no MPI, with NetCDF) and install esmpy into the active venv.
 # Needed because ewatercycle imports esmvaltool -> esmf_regrid -> esmpy, and esmpy is not on PyPI.
-# System prerequisites: gcc, g++, gfortran, make, netcdf-devel, netcdf-fortran-devel.
+# System prerequisites: gcc, g++, gfortran, make, cmake (ESMF's bundled PIO), netcdf-devel,
+# netcdf-fortran-devel.
 set -euo pipefail
 
 ESMF_VERSION="${ESMF_VERSION:-v8.9.1}"
@@ -10,6 +11,15 @@ SRC="$PREFIX/src"
 
 if [ -z "${VIRTUAL_ENV:-}" ]; then
   echo "ERROR: activate the project venv first." >&2
+  exit 1
+fi
+
+missing=""
+for tool in gcc g++ gfortran make cmake nc-config nf-config; do
+  command -v "$tool" >/dev/null || missing="$missing $tool"
+done
+if [ -n "$missing" ]; then
+  echo "ERROR: missing build tools:$missing (see the prerequisites at the top of this script)" >&2
   exit 1
 fi
 
