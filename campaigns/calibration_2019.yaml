@@ -1,0 +1,15 @@
+# Spec section 8 calibration, step 1: uniform Manning roughness, tide-only boundary (FES2014).
+# Window: two months (spec minimum) of 2019 after a 3-day spin-up. Runs on the VM.
+# Objective: M2 vector error at the validation gauges (zeeland.analysis.harmonics.m2_cost),
+# with S2 and M4 as secondary checks.
+name: calibration_2019
+cpus_per_run: 4
+defaults: {start: "2019-02-26", end: "2019-05-01", boundary: tide, spinup_days: 3}
+runs:
+  - {label: n0.014, parameters: {manning: 0.014}}
+  - {label: n0.016, parameters: {manning: 0.016}}
+  - {label: n0.018, parameters: {manning: 0.018}}
+  - {label: n0.020, parameters: {manning: 0.020}}
+  - {label: n0.022, parameters: {manning: 0.022}}
+  - {label: n0.024, parameters: {manning: 0.024}}
+  - {label: n0.026, parameters: {manning: 0.026}}

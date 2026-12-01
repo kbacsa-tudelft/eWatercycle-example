@@ -1,6 +1,7 @@
 """Run a campaign of SFINCS runs through eWaterCycle, in parallel, and store them in the master.
 
 Usage: python scripts/run_campaign.py campaigns/<name>.yaml [--no-write] [--cpus-per-run N]
+       python scripts/run_campaign.py --store runs/<name>.json   (store runs made elsewhere)
 
 Campaign file:
     name: calibration_2019
@@ -11,10 +12,10 @@ Campaign file:
       - {label: n0.024, parameters: {manning: 0.024}}
 
 Every run gets the next free run id (run_YYYYMMDD_NNN, today's date) and a directory
-runs/<run_id>/ with case/, model/, stations.nc, skill.json, run.log and a status file
-(queued, running, done, failed, stored). Runs go in parallel (CPU count // cpus_per_run at a
-time); only this parent process writes to the master, one run at a time, checking that the
-/stations checksum is unchanged. A summary goes to runs/<campaign name>.json.
+runs/<run_id>/ with case/, model/, stations.nc, skill.json, provenance.json, run.log and a
+status file (queued, running, done, failed, stored). Runs go in parallel (CPU count //
+cpus_per_run at a time); only this parent process writes to the master, one run at a time,
+checking that the /stations checksum is unchanged. A summary goes to runs/<campaign name>.json.
 """
 
 import argparse
@@ -23,6 +24,7 @@ import json
 import logging
 import os
 import re
+import socket
 import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -96,6 +98,15 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
             raise RuntimeError(f"eWaterCycle vs sfincs_his.nc {diff:.3f} m > {TOLERANCE_M} m")
         ds.attrs["his_check_max_diff_m"] = round(diff, 4)
         ds.to_netcdf(run_dir / "stations.nc")
+        prov = provenance(run_dir / "case") | {
+            "campaign": spec["campaign"],
+            "label": spec.get("label", ""),
+            "spinup_days": spec["spinup_days"],
+            "his_check_max_diff_m": round(diff, 4),
+            "host": socket.gethostname(),
+            "cpuset": cpuset,
+        }
+        (run_dir / "provenance.json").write_text(json.dumps(prov, indent=1) + "\n")
         result = skill(ds, spec["spinup_days"])
         (run_dir / "skill.json").write_text(json.dumps(result, indent=1) + "\n")
         log.info("done in %s s, his check %.4f m", ds.attrs["wall_clock_s"], diff)
@@ -109,39 +120,45 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         slots.put(cpuset)
 
 
-def store(spec: dict, run_dir: Path, campaign: str) -> str:
-    """Parent only: write one finished run to the master, guarding /stations."""
+def store(run_id: str) -> str:
+    """Parent only: write one finished run (possibly from another machine) to the master,
+    with the provenance recorded where it ran, guarding /stations."""
+    run_dir = RUNS / run_id
     before = group_checksum("stations")
     ds = xr.open_dataset(run_dir / "stations.nc").load()
-    prov = provenance(run_dir / "case")
-    prov.update(
-        campaign=campaign,
-        label=spec.get("label", ""),
-        spinup_days=spec["spinup_days"],
-        his_check_max_diff_m=ds.attrs.get("his_check_max_diff_m", ""),
-        stations_sha256=before,
-    )
-    group = write_run(spec["run_id"], ds, prov)
+    prov = json.loads((run_dir / "provenance.json").read_text())
+    prov["stations_sha256"] = before
+    group = write_run(run_id, ds, prov)
     if group_checksum("stations") != before:
-        raise RuntimeError(f"/stations changed while writing {spec['run_id']}")
+        raise RuntimeError(f"/stations changed while writing {run_id}")
     set_status(run_dir, "stored")
     return group
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("campaign", type=Path)
+    parser.add_argument("campaign", type=Path, nargs="?")
     parser.add_argument("--no-write", action="store_true", help="do not store runs in the master")
     parser.add_argument("--cpus-per-run", type=int)
+    parser.add_argument(
+        "--store", type=Path, metavar="SUMMARY", help="store the finished, not yet stored runs "
+        "of a campaign summary (runs/<name>.json), e.g. after copying them from the VM",
+    )  # fmt: skip
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
+    if args.store:
+        for r in json.loads(args.store.read_text())["runs"]:
+            status = (RUNS / r["run_id"] / "status").read_text().strip()
+            if r["ok"] and status == "done":
+                logging.info("%s %s: %s", r["run_id"], r.get("label", ""), store(r["run_id"]))
+        return
     camp = yaml.safe_load(args.campaign.read_text())
     cfg = load_config()
     defaults = {"spinup_days": cfg["sfincs"]["spinup_days"], "boundary": "tide"}
     defaults |= camp.get("defaults", {})
     specs = [defaults | r for r in camp["runs"]]
     for spec, run_id in zip(specs, next_run_ids(len(specs)), strict=True):
-        spec["run_id"] = run_id
+        spec["run_id"], spec["campaign"] = run_id, camp["name"]
 
     per_run = args.cpus_per_run or camp.get("cpus_per_run", 4)
     n_slots = max(1, (os.cpu_count() or 1) // per_run)
@@ -164,7 +181,7 @@ def main() -> None:
             spec, result = futures[fut], fut.result()
             entry = {**spec, "ok": result["ok"]}
             if result["ok"] and not args.no_write:
-                entry["group"] = store(spec, RUNS / spec["run_id"], camp["name"])
+                entry["group"] = store(spec["run_id"])
             logging.info("%s %s: %s", spec["run_id"], spec.get("label", ""),
                          entry.get("group", "ok" if result["ok"] else "FAILED"))  # fmt: skip
             summary["runs"].append(entry)
