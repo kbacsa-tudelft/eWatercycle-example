@@ -15,3 +15,14 @@ bathymetry:
   resolution: 50  # m
   min_survey_year: 2000  # vaklodingen surveys before this year are not used
   min_valid_fraction: 0.5  # share of fine source cells needed to fill a 50 m cell (AHN)
+
+# Model domain derived from the merged bed level (zeeland.model.domain).
+domain:
+  resolution: 200  # m, model cell size (multiple of the bathymetry resolution)
+  max_active_level: 4.0  # m NAP: cells connected to the open sea below this level are tidal
+  min_wet_fraction: 0.5  # share of tidal 50 m cells needed to make a model cell active
+  # Open sea boundary: wet cells on the west edge (y range) and the north edge (x range).
+  # The north edge stops at Goeree; east of it lies the Haringvliet behind its sluices.
+  open_boundary:
+    west_y: [362000, 432000]  # Belgian coast at the west edge to the NW corner
+    north_x: [-20000, 60000]

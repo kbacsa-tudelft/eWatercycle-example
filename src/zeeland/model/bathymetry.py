@@ -148,14 +148,17 @@ def nllat_on_grid(grid: Grid, raw_dir: Path = RAW_DIR) -> np.ndarray:
 
 
 def emodnet(grid: Grid, nap_above_lat: np.ndarray, raw_dir: Path = RAW_DIR) -> np.ndarray:
-    """EMODnet DTM (LAT) bilinear onto the grid, converted to NAP."""
+    """EMODnet DTM bilinear onto the grid; sea cells (below 0 m LAT) converted LAT -> NAP.
+
+    EMODnet's land values are not relative to LAT, so they are left unchanged.
+    """
     out = grid.empty()
     with rasterio.open(raw_dir / "emodnet" / "emodnet__mean_2022.tif") as r:
         z = r.read(1).astype("float32")
         if r.nodata is not None:
             z[z == r.nodata] = np.nan
         warp_into(grid, out, z, r.transform, str(r.crs), Resampling.bilinear)
-    return out - nap_above_lat
+    return np.where(out < 0, out - nap_above_lat, out)
 
 
 def load_config(path: Path = CONFIG) -> dict:
@@ -193,8 +196,9 @@ def build(cfg: dict, raw_dir: Path = RAW_DIR):
             "averaged to the grid (NAP assumed for the 'geoid' attribute, see decision log)",
             f"ahn: 5 m DTM averaged to the grid where >= {b['min_valid_fraction']:.0%} of the "
             "5 m cells have data (NAP)",
-            "emodnet: 2022 DTM (LAT) bilinear to the grid; NAP = LAT elevation - NLLAT2018 "
-            "(linear between NLLAT points, nearest outside their coverage)",
+            "emodnet: 2022 DTM bilinear to the grid; sea cells (< 0 m LAT): NAP = LAT "
+            "elevation - NLLAT2018 (linear between NLLAT points, nearest outside); land cells "
+            "unchanged",
             "priority: vaklodingen > ahn > emodnet",
         ],
     }
