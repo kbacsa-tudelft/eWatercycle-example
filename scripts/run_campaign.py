@@ -156,7 +156,11 @@ def main() -> None:
     cfg = load_config()
     defaults = {"spinup_days": cfg["sfincs"]["spinup_days"], "boundary": "tide"}
     defaults |= camp.get("defaults", {})
-    specs = [defaults | r for r in camp["runs"]]
+    # Run entries override defaults; `parameters` (sfincs.inp keywords) merge key by key.
+    specs = [
+        defaults | r | {"parameters": defaults.get("parameters", {}) | r.get("parameters", {})}
+        for r in camp["runs"]
+    ]
     for spec, run_id in zip(specs, next_run_ids(len(specs)), strict=True):
         spec["run_id"], spec["campaign"] = run_id, camp["name"]
 

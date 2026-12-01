@@ -4,7 +4,13 @@
 # with S2 and M4 as secondary checks.
 name: calibration_2019
 cpus_per_run: 4
-defaults: {start: "2019-02-26", end: "2019-05-01", boundary: tide, spinup_days: 3}
+# Map output daily (spec section 3: full fields only for short windows); gauges every 10 min.
+defaults:
+  start: "2019-02-26"
+  end: "2019-05-01"
+  boundary: tide
+  spinup_days: 3
+  parameters: {dtmapout: 86400}
 runs:
   - {label: n0.014, parameters: {manning: 0.014}}
   - {label: n0.016, parameters: {manning: 0.016}}
