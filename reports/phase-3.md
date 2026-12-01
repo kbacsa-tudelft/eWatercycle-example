@@ -31,7 +31,9 @@ Date: 2026-11-27 · Machine: personal computer (Fedora Linux 43, kernel 7.3.4, 8
   (`docker ps` shows no leftover container).
 - [x] Re-run in a clean shell (`env -i`, fresh activate) gives identical output:
   discharge SHA-256 `4ba14887305dc4e543d0fe438e0e6c872e93ff30f9a9cf3c0bcdfcf2a8f8c2b3` both times.
-- [ ] Same check on the high-performance VM: pending (bootstrap not yet run there).
+- [x] Same check on the high-performance VM (Ubuntu, 2026-12-01): `bootstrap.sh` completed, 364 steps,
+  discharge SHA-256 identical to the PC (`4ba14887305dc4e543d0fe438e0e6c872e93ff30f9a9cf3c0bcdfcf2a8f8c2b3`);
+  `docker ps` empty after `finalize()`. VM versions (Python, Docker, kernel) not yet recorded.
 
 ## Deviations from the spec
 
@@ -49,6 +51,7 @@ See `reports/decision_log.md` for the details. In short:
 ## Open questions / next
 
 - The VM needs `gcc-gfortran`, `cmake`, `netcdf-devel` and `netcdf-fortran-devel` (or the Debian
-  equivalents) before running `bootstrap.sh`.
+  equivalents) before running `bootstrap.sh`. cmake was missing on the first VM attempt (ESMF's
+  bundled PIO); `build_esmf.sh` now checks all build tools before starting.
 - The optional SFINCS plugin warm-up was skipped; the plugin source will be read directly as the
   template when Phase 4 starts.
