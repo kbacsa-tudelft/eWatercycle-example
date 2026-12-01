@@ -1,7 +1,14 @@
 import pytest
-from ewatercycle.base.parameter_set import ParameterSet
 
-from zeeland.plugin.sfincs import Sfincs, read_inp, write_inp
+# eWaterCycle needs esmpy, which comes from the ESMF source build (scripts/build_esmf.sh) and is
+# not in requirements.lock, so CI skips these tests.
+pytest.importorskip(
+    "ewatercycle.base.model", reason="eWaterCycle needs esmpy (ESMF build)", exc_type=ImportError
+)
+
+from ewatercycle.base.parameter_set import ParameterSet  # noqa: E402
+
+from zeeland.plugin.sfincs import Sfincs, read_inp, write_inp  # noqa: E402
 
 
 def _case(tmp_path):
