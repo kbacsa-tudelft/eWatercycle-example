@@ -48,7 +48,7 @@ See `reports/decision_log.md` for the details. In short:
 
 ## Open questions / next
 
-- The VM needs `gcc-gfortran`, `netcdf-devel` and `netcdf-fortran-devel` (or the Debian
+- The VM needs `gcc-gfortran`, `cmake`, `netcdf-devel` and `netcdf-fortran-devel` (or the Debian
   equivalents) before running `bootstrap.sh`.
 - The optional SFINCS plugin warm-up was skipped; the plugin source will be read directly as the
   template when Phase 4 starts.
