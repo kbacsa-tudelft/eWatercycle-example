@@ -1,0 +1,17 @@
+# Model domain and bathymetry settings (Phase 4). Coordinates in RD New (EPSG:28992), metres.
+
+crs: "EPSG:28992"
+
+# Rectangle covering the sea 30-50 km off Walcheren (west edge ~3.0 E), the Belgian coast from
+# Wenduine to the border, north past the Grevelingen mouth (north edge ~51.84 N), and the Scheldt
+# up to Melle (south edge). West and north edges are the open sea boundary.
+extent:
+  xmin: -20000
+  ymin: 335000
+  xmax: 95000
+  ymax: 432000
+
+bathymetry:
+  resolution: 50  # m
+  min_survey_year: 2000  # vaklodingen surveys before this year are not used
+  min_valid_fraction: 0.5  # share of fine source cells needed to fill a 50 m cell (AHN)
