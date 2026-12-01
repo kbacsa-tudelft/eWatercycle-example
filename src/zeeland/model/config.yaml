@@ -27,10 +27,9 @@ domain:
     west_y: [362000, 432000]  # Belgian coast at the west edge to the NW corner
     north_x: [-20000, 60000]
 
-# SFINCS: temporary placeholder for D-Flow FM (decision log). Keywords go into sfincs.inp as-is.
+# SFINCS: temporary placeholder for D-Flow FM (decision log), run through eWaterCycle with the
+# BMI image in zeeland.plugin.sfincs. Keywords under `parameters` go into sfincs.inp as-is.
 sfincs:
-  image: "deltares/sfincs-cpu:sfincs-v2.0.2-Blockhaus-Release-Q2-2023"  # same version as bmi_image
-  bmi_image: "ghcr.io/ewatercycle/sfincs-bmiserver:sfincs-v2.0.2-blockhaus-release-q2-2023"
   spinup_days: 1  # discarded before validation
   obs_max_bed: -3.0  # m NAP: observation points go to the nearest active cell deeper than this
   parameters:

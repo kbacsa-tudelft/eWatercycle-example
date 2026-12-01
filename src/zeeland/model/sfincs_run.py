@@ -1,11 +1,12 @@
 """Run a SFINCS case through eWaterCycle, sample the validation gauges, and store the run.
 
 Exchanges with the model every 10 min of model time (spec section 3): advance to the next
-10-min mark, then read `zs` at the validation-station cells. Optionally compares with a
-standalone run of the same case (sfincs_his.nc) and writes the run to the master /runs group.
+10-min mark, then read `zs` at the validation-station cells. Checks the values read through
+eWaterCycle against the model's own history output (sfincs_his.nc in the run directory) and
+optionally writes the run to the master /runs group.
 
 Usage: python -m zeeland.model.sfincs_run --case runs/sfincs_stageA --out runs/<run_id>
-           [--standalone runs/sfincs_stageA] [--write <run_id>]
+           [--write <run_id>]
 """
 
 import argparse
@@ -91,13 +92,13 @@ def container_stopped(image: str = BMI_IMAGE) -> bool:
     return out.stdout.strip() == ""
 
 
-def max_diff_to_standalone(ds: xr.Dataset, standalone: Path) -> float:
-    """Largest |eWaterCycle - standalone| over common output times at all stations."""
-    with xr.open_dataset(standalone / "sfincs_his.nc") as his:
+def max_diff_to_his(ds: xr.Dataset, run_dir: Path) -> float:
+    """Largest |eWaterCycle sample - model history output| over common times and stations."""
+    with xr.open_dataset(run_dir / "sfincs_his.nc") as his:
         zs = his["point_zs"].load().transpose("stations", "time")
     common, i_ewc, i_his = np.intersect1d(ds["time"].values, zs["time"].values, True, True)
     if common.size == 0:
-        raise ValueError("no common output times with the standalone run")
+        raise ValueError("no common output times with sfincs_his.nc")
     return float(np.abs(ds["water_level"].values[:, i_ewc] - zs.values[:, i_his]).max())
 
 
@@ -137,15 +138,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--standalone", type=Path)
     parser.add_argument("--write", metavar="RUN_ID")
     args = parser.parse_args()
     ds = run(args.case, args.out)
     print(f"eWaterCycle run: {ds.sizes['time']} samples in {ds.attrs['wall_clock_s']} s")
     print(f"container stopped after finalize: {container_stopped()}")
-    if args.standalone:
-        diff = max_diff_to_standalone(ds, args.standalone)
-        print(f"max |eWaterCycle - standalone| = {diff:.2e} m")
+    print(f"max |eWaterCycle - sfincs_his.nc| = {max_diff_to_his(ds, args.out):.2e} m")
     ds.to_netcdf(args.out / "stations.nc")
     if args.write:
         prov = provenance(args.case)

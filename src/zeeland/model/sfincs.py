@@ -4,12 +4,11 @@ SFINCS stands in for D-Flow FM until a Deltares build is available (see decision
 uses the regular 200 m domain grid (data/model/domain/domain_200m.nc) and is forced at the open
 boundary by the master `/boundary` water levels (GTSM total water level, m NAP).
 
-Usage: python -m zeeland.model.sfincs --start 2019-03-01 --days 7 --case runs/sfincs_case [--run]
+Usage: python -m zeeland.model.sfincs --start 2019-03-01 --days 7 --case runs/sfincs_case
+The case is run through eWaterCycle with `zeeland.model.sfincs_run`.
 """
 
 import argparse
-import os
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -118,31 +117,15 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     return inp
 
 
-def run_plain(case: Path, image: str) -> None:
-    """Run SFINCS in its container on `case` (blocking)."""
-    uid = f"{os.getuid()}:{os.getgid()}"
-    out = subprocess.run(
-        ["docker", "run", "--rm", "-u", uid, "-v", f"{case.resolve()}:/data", image],
-        capture_output=True,
-        text=True,
-    )
-    (case / "sfincs_stdout.txt").write_text(out.stdout + out.stderr)
-    if out.returncode != 0:
-        raise RuntimeError(f"SFINCS exited {out.returncode}; see {case}/sfincs_stdout.txt")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", required=True)
     parser.add_argument("--days", type=float, default=7)
     parser.add_argument("--case", type=Path, required=True)
-    parser.add_argument("--run", action="store_true", help="run the plain SFINCS image")
     args = parser.parse_args()
     cfg = load_config()
     end = str(pd.Timestamp(args.start) + pd.Timedelta(days=args.days))
     write_case(args.case, args.start, end, cfg["sfincs"], cfg["crs"])
-    if args.run:
-        run_plain(args.case, cfg["sfincs"]["image"])
 
 
 if __name__ == "__main__":
