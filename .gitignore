@@ -1,5 +1,4 @@
 # Data is tracked by DVC (data/raw.dvc, data/master.dvc stay in Git)
-/data/master/
 /runs/*
 !/runs/.gitkeep
 *.nc
