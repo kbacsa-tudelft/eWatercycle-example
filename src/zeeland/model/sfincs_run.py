@@ -27,6 +27,9 @@ from zeeland.master.io import open_master, validation_stations, write_run
 from zeeland.plugin.sfincs import BMI_IMAGE, TIME_FMT, Sfincs, read_inp
 
 DT_EXCHANGE = 600.0  # s
+# Stage C tolerance for SFINCS (decision log): eWaterCycle samples vs the model's own history
+# output. Looser than the spec's 1e-6 m because one BMI update can span two internal steps.
+TOLERANCE_M = 0.01
 
 
 def run(case: Path, out: Path) -> xr.Dataset:
@@ -143,7 +146,10 @@ def main() -> None:
     ds = run(args.case, args.out)
     print(f"eWaterCycle run: {ds.sizes['time']} samples in {ds.attrs['wall_clock_s']} s")
     print(f"container stopped after finalize: {container_stopped()}")
-    print(f"max |eWaterCycle - sfincs_his.nc| = {max_diff_to_his(ds, args.out):.2e} m")
+    diff = max_diff_to_his(ds, args.out)
+    print(f"max |eWaterCycle - sfincs_his.nc| = {diff:.2e} m (tolerance {TOLERANCE_M} m)")
+    if diff > TOLERANCE_M:
+        raise RuntimeError(f"Stage C check failed: {diff:.3f} m > {TOLERANCE_M} m")
     ds.to_netcdf(args.out / "stations.nc")
     if args.write:
         prov = provenance(args.case)

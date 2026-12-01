@@ -47,8 +47,9 @@ the roughness is uncalibrated.
 
 - [x] Stage A: run completes without instability; Vlissingen semidiurnal tide within 30% of the
   observed amplitude (ratio 1.08).
-- [x] Stage C (SFINCS version, owner decision): values read through eWaterCycle equal the
-  model's own `sfincs_his.nc` to 6 mm max (median 0), and `finalize()` stops the container.
+- [x] Stage C (SFINCS version, owner decision; tolerance 0.01 m instead of 1e-6 m, logged as a
+  deviation): values read through eWaterCycle equal the model's own `sfincs_his.nc` to 6 mm
+  max (median 0), and `finalize()` stops the container.
   The spec's 1e-6 m check against a standalone run is not possible: the standalone
   `deltares/sfincs-cpu` v2.0.2 image is a different build and differs by up to 1.66 m.
 - [x] Run written to `/runs/run_20261201_001` with image digest, git commit, input hashes,
