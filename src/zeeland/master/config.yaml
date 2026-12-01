@@ -17,11 +17,11 @@ stations:
   westkapelle: validation
   brouwersdam.brouwershavensegat.2: validation
 
-# Provisional open boundary (replace with the Phase 4 grid boundary): west edge at 2.5 E from
-# the French/Belgian coast north to 52.0 N, then the north edge east to near Hoek van Holland.
-# Points are placed every `spacing_km` along the line (WGS84 lon, lat vertices).
+# Open boundary of the Phase 4 model domain (src/zeeland/model/config.yaml): the west edge
+# (x = -19.9 km RD) from off the Belgian coast to the NW corner, then the north edge
+# (y = 431.9 km RD) east to off Goeree. WGS84 lon, lat vertices; points every `spacing_km`.
 boundary:
-  line: [[2.5, 51.10], [2.5, 52.0], [4.05, 52.0]]
+  line: [[2.8824, 51.2383], [2.8485, 51.8482], [3.9207, 51.8665]]
   spacing_km: 10.0
   gtsm_max_distance_km: 15.0
   fes_version: fes2014
