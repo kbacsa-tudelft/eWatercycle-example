@@ -16,6 +16,7 @@ runs/<run_id>/ with case/, model/, stations.nc, skill.json, provenance.json, run
 status file (queued, running, done, failed, stored). Runs go in parallel (CPU count //
 cpus_per_run at a time); only this parent process writes to the master, one run at a time,
 checking that the /stations checksum is unchanged. A summary goes to runs/<campaign name>.json.
+After runs are stored, the dashboard (reports/dashboard/) is rebuilt (spec section 9).
 """
 
 import argparse
@@ -136,6 +137,17 @@ def store(run_id: str, runs_dir: Path = RUNS) -> str:
     return group
 
 
+def rebuild_dashboard() -> None:
+    """Spec section 9: the dashboard follows the master after runs are stored. A failure here
+    is logged, not raised: the runs are already stored."""
+    from zeeland.analysis.dashboard import build
+
+    try:
+        logging.info("dashboard: %s", build())
+    except Exception:
+        logging.warning("dashboard rebuild failed:\n%s", traceback.format_exc())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("campaign", type=Path, nargs="?")
@@ -149,11 +161,15 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
     if args.store:
         runs_dir = args.store.parent  # run folders sit next to the summary, here or copied
+        stored = 0
         for r in json.loads(args.store.read_text())["runs"]:
             status = (runs_dir / r["run_id"] / "status").read_text().strip()
             if r["ok"] and status == "done":
                 group = store(r["run_id"], runs_dir)
                 logging.info("%s %s: %s", r["run_id"], r.get("label", ""), group)
+                stored += 1
+        if stored:
+            rebuild_dashboard()
         return
     camp = yaml.safe_load(args.campaign.read_text())
     cfg = load_config()
@@ -194,6 +210,8 @@ def main() -> None:
             summary["runs"].append(entry)
     summary["finished"] = datetime.now(UTC).isoformat()
     (RUNS / f"{camp['name']}.json").write_text(json.dumps(summary, indent=1) + "\n")
+    if any("group" in r for r in summary["runs"]):
+        rebuild_dashboard()
     if not all(r["ok"] for r in summary["runs"]):
         raise SystemExit("some runs failed; see runs/<run_id>/run.log")
 

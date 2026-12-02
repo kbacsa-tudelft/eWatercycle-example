@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeeland Tidal Model</title>
+<style>
+  :root { --surface:#ffffff; --plane:#f9f9f9; --ink:#191919; --ink-2:#666666; --rule:#e6e6e6;
+    --bad:#c24f12; --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--plane); color:var(--ink);
+    font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background:var(--surface); border-bottom:1px solid var(--rule); padding:12px 20px 0; }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { color:var(--ink-2); font-size:12px; }
+  nav { display:flex; gap:2px; flex-wrap:wrap; margin-top:10px; }
+  nav a { padding:7px 12px; color:var(--ink-2); text-decoration:none; border-bottom:2px solid transparent; }
+  nav a.on { color:var(--ink); border-bottom-color:var(--c1); font-weight:600; }
+  main { max-width:1280px; margin:0 auto; padding:16px 20px 40px; }
+  section { display:none; } section.on { display:block; }
+  h2 { font-size:16px; margin:22px 0 8px; } h2:first-child { margin-top:4px; }
+  p, li { max-width:900px; }
+  .muted { color:var(--ink-2); font-size:12px; }
+  .card { background:var(--surface); border:1px solid var(--rule); border-radius:6px; padding:14px; margin:10px 0; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns:1fr; } }
+  .tiles { display:flex; gap:12px; flex-wrap:wrap; }
+  .tile { background:var(--surface); border:1px solid var(--rule); border-radius:6px; padding:10px 14px; min-width:150px; }
+  .tile b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .tile span { color:var(--ink-2); font-size:12px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; background:var(--surface); }
+  th, td { padding:5px 8px; border-bottom:1px solid var(--rule); text-align:left; white-space:nowrap; }
+  th { font-weight:600; color:var(--ink-2); font-size:12px; position:sticky; top:0; background:var(--surface); }
+  th.sort { cursor:pointer; } th.sort:hover { color:var(--ink); }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  td.bad { color:var(--bad); font-weight:600; }
+  .scroll { overflow:auto; max-height:560px; border:1px solid var(--rule); border-radius:6px; }
+  .controls { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin:6px 0 10px; }
+  .controls label { font-size:12px; color:var(--ink-2); display:flex; flex-direction:column; gap:2px; }
+  select, input, button { font:inherit; padding:4px 6px; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:middle; }
+  img.fig { max-width:min(100%, 960px); display:block; cursor:zoom-in; border:1px solid var(--rule); border-radius:4px; background:#fff; }
+  img.fig.zoom { max-width:none; cursor:zoom-out; }
+  .figwrap { overflow:auto; }
+  iframe { width:100%; height:640px; border:1px solid var(--rule); border-radius:6px; background:#fff; }
+  pre { background:var(--surface); border:1px solid var(--rule); border-radius:6px; padding:12px; overflow:auto; font-size:12px; max-height:520px; }
+  .log { background:var(--surface); border:1px solid var(--rule); border-radius:6px; padding:4px 18px; }
+  .log table { width:auto; } .log td, .log th { white-space:normal; vertical-align:top; }
+  .chart { width:100%; height:420px; }
+  a { color:#1b64be; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Zeeland tidal model</h1>
+  <div class="sub" id="hdr"></div>
+  <nav id="nav">
+    <a href="#overview">Overview</a><a href="#setup">Model setup</a><a href="#stations">Stations</a>
+    <a href="#constituents">Tidal constituents</a><a href="#skill">Skill</a><a href="#fields">Fields</a>
+    <a href="#provenance">Provenance</a>
+  </nav>
+</header>
+<main>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>SFINCS model of the Western Scheldt and Eastern Scheldt (200 m grid), run through eWaterCycle
+    and forced at sea by the FES2014 tide only (no wind, no surge, no river discharge). SFINCS
+    stands in for D-Flow FM until a D-Flow FM build is available. Runs are compared with
+    Rijkswaterstaat gauges after the spin-up. Levels are in m NAP, times in UTC.</p>
+  <div class="tiles" id="tiles"></div>
+  <h2>Runs</h2>
+  <div class="controls">
+    <label>Filter<input id="ov-filter" placeholder="run id, label, campaign"></label>
+    <label>Type<select id="ov-type"><option value="">All</option></select></label>
+  </div>
+  <div class="scroll"><table id="ov-table"></table></div>
+  <p class="muted">Headline skill after the spin-up. M2 targets (spec section 8): amplitude within
+    <span class="t-amp"></span> cm and phase within <span class="t-pha"></span>° at a gauge;
+    RMSE below <span class="t-rmse"></span> m at Vlissingen and Hansweert. Red = target missed.
+    RMSE compares a tide-only model with observations that include surge. Runs shorter than a
+    spring-neap cycle have no constituents. Click a column to sort.</p>
+</section>
+
+<section id="setup">
+  <h2>Model setup</h2>
+  <div class="grid2">
+    <div class="figwrap" id="setup-fig"></div>
+    <div>
+      <div class="card"><b>Grid</b><table id="setup-grid"></table></div>
+      <div class="card"><b>Structures</b>
+        <p class="muted">The Oosterscheldekering and other barriers are not modelled as
+          structures: the grid holds only the bed level at their location, so the barrier is
+          always open. That is acceptable for tide-only runs; storm runs with a closure will
+          need it.</p></div>
+    </div>
+  </div>
+  <h2>Boundary forcing points</h2>
+  <div class="scroll"><table id="setup-bnd"></table></div>
+  <p class="muted">FES2014 constituents at the master /boundary points; mean level from GTSM
+    2018-2023. Click the setup figure to zoom.</p>
+</section>
+
+<section id="stations">
+  <h2>Stations</h2>
+  <div class="controls" id="st-runs"></div>
+  <div class="grid2">
+    <div>
+      <div class="controls"><label>Colour gauges by (first run)<select id="st-metric">
+        <option value="M2_amp_err_m">M2 amplitude error</option>
+        <option value="M2_phase_err_deg">M2 phase error</option>
+        <option value="rmse_m">Water level RMSE</option></select></label></div>
+      <div id="st-map" class="chart"></div>
+    </div>
+    <div>
+      <div class="controls"><label>Gauge<select id="st-gauge"></select></label></div>
+      <table id="st-stats"></table>
+    </div>
+  </div>
+  <div id="st-ts" class="chart" style="height:460px"></div>
+  <p class="muted">Click a gauge on the map to show its water level. Up to four runs are overlaid
+    (choose them above; the choice is shared with the Constituents and Skill pages). Series
+    longer than 30 days are shown hourly. Drag to zoom, double-click to reset. The full map with
+    bed level and other layers: <a href="map.html" target="_blank" data-map>open map</a>.</p>
+</section>
+
+<section id="constituents">
+  <h2>Tidal constituents</h2>
+  <div class="controls" id="co-runs"></div>
+  <div class="controls"><label>Constituent<select id="co-name">
+    <option>M2</option><option>S2</option><option>M4</option></select></label></div>
+  <div class="grid2"><div id="co-amp" class="chart"></div><div id="co-pha" class="chart"></div></div>
+  <div class="scroll"><table id="co-table"></table></div>
+  <p class="muted">hatyan analysis of model and observations on the same times, nodal factors on.
+    Phase: Greenwich phase lag, UTC. Open circle = observed (per run period), dot = model.</p>
+</section>
+
+<section id="skill">
+  <h2>Skill</h2>
+  <div class="controls"><label>Run<select id="sk-run"></select></label></div>
+  <div class="grid2">
+    <div class="scroll"><table id="sk-table"></table></div>
+    <div class="figwrap" id="sk-map"></div>
+  </div>
+  <h2>Compare runs</h2>
+  <div class="controls" id="sk-runs"></div>
+  <div id="sk-cmp" class="chart" style="height:460px"></div>
+  <p class="muted">Model minus observed. Grey band = spec target. Negative phase error = model tide
+    early.</p>
+  <div id="sk-static"></div>
+</section>
+
+<section id="fields">
+  <h2>Fields</h2>
+  <div id="fi-none" class="card" hidden>No field run found: run a <code>field_*</code> campaign
+    (map output every 10 minutes) and rebuild.</div>
+  <div id="fi-body">
+    <p class="muted" id="fi-sub"></p>
+    <div class="controls" id="fi-buttons"></div>
+    <div class="figwrap" id="fi-img"></div>
+    <h2>Animation</h2>
+    <p class="muted">Water level on the full grid every 10 minutes: press Play in the map's
+      sidebar. Velocity is not shown: the runs do not write it. The spec's MP4 animation is
+      replaced by this frame animation.</p>
+    <iframe id="fi-map" title="Map with water level animation" loading="lazy"></iframe>
+  </div>
+</section>
+
+<section id="provenance">
+  <h2>Provenance</h2>
+  <div class="controls"><label>Run<select id="pv-run"></select></label>
+    <button id="pv-copy">Copy as JSON</button> <span class="muted" id="pv-msg"></span></div>
+  <pre id="pv-json"></pre>
+  <h2>Decision log</h2>
+  <div class="log" id="pv-log"></div>
+</section>
+</main>
+{% if single %}
+<script>{{ plotly|safe }}</script>
+<script>{{ data|safe }}</script>
+{% else %}
+<script src="vendor/{{ plotly_dir }}/plotly-basic.min.js"></script>
+<script src="dashboard_data.js"></script>
+{% endif %}
+<script>
+const D = window.DASH, SINGLE = {{ 'true' if single else 'false' }};
+const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"], OBS = "#191919";
+const RUN = Object.fromEntries(D.runs.map(r => [r.run_id, r]));
+const ST = Object.fromEntries(D.stations.map(s => [s.id, s]));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const f = (v, d) => (v === null || v === undefined) ? "" : (+v).toFixed(d).replace(/^-(0\.?0*)$/, "$1");
+const T = D.targets;
+const FONT = { family: "system-ui, -apple-system, Segoe UI, sans-serif", size: 12, color: "#191919" };
+const AX = { gridcolor: "#e6e6e6", zerolinecolor: "#999999", linecolor: "#666666", tickfont: { color: "#666666" } };
+const CFG = { displaylogo: false, responsive: true };
+const runName = id => `${id} ${RUN[id].label}`.trim();
+
+// Shared run selection (up to 4), same colour per slot on every page.
+let sel = D.selection.filter(id => RUN[id]);
+function runPickers(el, onchange) {
+  const box = $(el); box.innerHTML = "";
+  for (let k = 0; k < 4; k++) {
+    const l = document.createElement("label");
+    l.innerHTML = `<span><span class="sw" style="background:${COLORS[k]}"></span>Run ${k + 1}</span>`;
+    const s = document.createElement("select");
+    s.add(new Option(k ? "(none)" : "(choose)", ""));
+    for (const r of D.runs) s.add(new Option(`${runName(r.run_id)} · ${r.period}`, r.run_id));
+    s.value = sel[k] || "";
+    s.onchange = () => { const v = [0, 1, 2, 3].map(i => box.querySelectorAll("select")[i].value);
+      sel = v.filter(Boolean); render(current()); };
+    l.appendChild(s); box.appendChild(l);
+  }
+}
+const selected = () => sel.map((id, k) => ({ id, r: RUN[id], color: COLORS[k] }));
+
+function sortable(table, cols, rows, initial) {
+  let key = initial, asc = true;
+  function draw() {
+    const rs = [...rows].sort((a, b) => { const x = a[key], y = b[key];
+      if (x === y) return 0; if (x === null || x === undefined || x === "") return 1;
+      if (y === null || y === undefined || y === "") return -1;
+      return (x < y ? -1 : 1) * (asc ? 1 : -1); });
+    table.innerHTML = "<thead><tr>" + cols.map(c => `<th class="sort" data-k="${c.k}">${c.t}${c.k === key ? (asc ? " ▲" : " ▼") : ""}</th>`).join("") +
+      "</tr></thead><tbody>" + rs.map(r => "<tr>" + cols.map(c => c.cell ? c.cell(r) : `<td>${esc(r[c.k])}</td>`).join("") + "</tr>").join("") + "</tbody>";
+    table.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k;
+      asc = k === key ? !asc : true; key = k; draw(); });
+  }
+  draw();
+}
+const num = (k, d, okKey, mult = 1) => r => {
+  const v = r[k], bad = okKey && r[okKey] === false;
+  return `<td class="n${bad ? " bad" : ""}">${v === null || v === undefined ? "" : f(v * mult, d)}</td>`; };
+const figure = (src, alt) => src ? `<img class="fig" src="${src}" alt="${esc(alt)}" onclick="this.classList.toggle('zoom')">` : `<p class="muted">Figure not available.</p>`;
+
+// ---------- Overview
+function overview() {
+  $("hdr").textContent = `Master dataset v${D.version} · ${D.runs.length} runs · built ${D.built}`;
+  document.querySelectorAll(".t-amp").forEach(e => e.textContent = T.m2_amp_m * 100);
+  document.querySelectorAll(".t-pha").forEach(e => e.textContent = T.m2_phase_deg);
+  document.querySelectorAll(".t-rmse").forEach(e => e.textContent = T.rmse_m);
+  const val = D.runs.filter(r => r.type === "validation").slice(-1)[0];
+  const tiles = [[`v${D.version}`, "Master dataset"], [D.runs.length, "Runs stored"],
+    [D.stations.length, "Validation gauges"]];
+  if (val && val.headline.m2_ok !== undefined)
+    tiles.push([`${val.headline.m2_ok} / ${val.headline.n_stations}`, `Gauges meeting M2 targets (${val.run_id}, validation)`]);
+  $("tiles").innerHTML = tiles.map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
+  const types = [...new Set(D.runs.map(r => r.type))];
+  if ($("ov-type").options.length === 1) for (const t of types) $("ov-type").add(new Option(t, t));
+  const rows = () => D.runs.filter(r => (!$("ov-type").value || r.type === $("ov-type").value) &&
+    (`${r.run_id} ${r.label} ${r.campaign}`.toLowerCase().includes($("ov-filter").value.toLowerCase())))
+    .map(r => ({ ...r, ...r.headline }));
+  const g = T.rmse_gauges;
+  const cols = [
+    { k: "run_id", t: "Run", cell: r => `<td><a href="#provenance/${r.run_id}">${r.run_id}</a></td>` },
+    { k: "type", t: "Type" }, { k: "campaign", t: "Campaign" }, { k: "label", t: "Label" },
+    { k: "period", t: "Period (after spin-up)" }, { k: "master_version", t: "Master" },
+    { k: "m2_ok", t: "M2 targets met", cell: r => `<td class="n">${r.m2_ok === undefined ? "" : r.m2_ok + " / " + r.n_stations}</td>` },
+    { k: "m2_amp_med_abs_cm", t: "Median |M2 amp err| (cm)", cell: r => `<td class="n${r.m2_amp_med_abs_cm > T.m2_amp_m * 100 ? " bad" : ""}">${f(r.m2_amp_med_abs_cm, 0)}</td>` },
+    { k: "m2_phase_med_abs_deg", t: "Median |M2 phase err| (°)", cell: r => `<td class="n${r.m2_phase_med_abs_deg > T.m2_phase_deg ? " bad" : ""}">${f(r.m2_phase_med_abs_deg, 0)}</td>` },
+    ...g.map(s => ({ k: `rmse_${s}_m`, t: `RMSE ${ST[s] ? ST[s].name : s} (m)`, cell: r => `<td class="n${r[`rmse_${s}_m`] >= T.rmse_m ? " bad" : ""}">${f(r[`rmse_${s}_m`], 2)}</td>` })),
+    { k: "figure_dir", t: "Figures", cell: r => `<td><a href="${r.figure_dir}/" target="_blank">folder</a></td>` },
+  ];
+  const draw = () => sortable($("ov-table"), SINGLE ? cols.slice(0, -1) : cols, rows(), "run_id");
+  $("ov-filter").oninput = $("ov-type").onchange = draw; draw();
+}
+
+// ---------- Setup
+function setup() {
+  const s = D.setup, g = s.grid;
+  $("setup-fig").innerHTML = figure(s.figure, "Model setup");
+  $("setup-grid").innerHTML = [["Active cells", g.active_cells.toLocaleString("en")],
+    ["Resolution", `${g.resolution_m} m (uniform)`], ["Grid", `${g.cols} × ${g.rows} cells, ${g.extent_km[0]} × ${g.extent_km[1]} km`],
+    ["Open boundary cells", g.boundary_cells], ["Bed level range", `${g.bed_min_m} to ${g.bed_max_m} m NAP`],
+    ["Boundary forcing points", s.boundary.length]].map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join("");
+  sortable($("setup-bnd"), [{ k: "id", t: "Point" },
+    { k: "lat", t: "Lat", cell: num("lat", 4) }, { k: "lon", t: "Lon", cell: num("lon", 4) },
+    { k: "M2_amp_m", t: "M2 amp (m)", cell: num("M2_amp_m", 3) }, { k: "M2_phase_deg", t: "M2 phase (°)", cell: num("M2_phase_deg", 1) },
+    { k: "S2_amp_m", t: "S2 amp (m)", cell: num("S2_amp_m", 3) }, { k: "S2_phase_deg", t: "S2 phase (°)", cell: num("S2_phase_deg", 1) },
+    { k: "mean_level_m", t: "Mean level (m NAP)", cell: num("mean_level_m", 3) },
+    { k: "gtsm_distance_km", t: "To GTSM point (km)", cell: num("gtsm_distance_km", 1) }], s.boundary, "id");
+}
+
+// ---------- Stations
+let gauge = D.stations.some(s => s.id === "vlissingen") ? "vlissingen" : D.stations[0].id;
+const DIV = [[0, "#1757ac"], [0.25, "#84b9f3"], [0.5, "#efefef"], [0.75, "#f9a77d"], [1, "#c24f12"]];
+const SCALE = { M2_amp_err_m: { cs: DIV, min: -0.4, max: 0.4, t: "M2 amp error (m)" },
+  M2_phase_err_deg: { cs: DIV, min: -30, max: 30, t: "M2 phase error (°)" },
+  rmse_m: { cs: "Blues", min: 0, max: 0.6, t: "RMSE (m)" } };
+function stationsMap() {
+  const metric = $("st-metric").value, sc = SCALE[metric], first = selected()[0];
+  const v = D.stations.map(s => first && first.r.skill[s.id] ? first.r.skill[s.id][metric] : null);
+  const b = D.domain.bounds, [[s0, w0], [n0, e0]] = b;
+  Plotly.react("st-map", [{ type: "scatter", mode: "markers+text", x: D.stations.map(s => s.lon),
+    y: D.stations.map(s => s.lat), text: D.stations.map(s => s.name), textposition: "top center",
+    textfont: { size: 10, color: "#191919" }, customdata: D.stations.map(s => s.id),
+    hovertemplate: "%{text}<br>%{marker.color:.2f}<extra></extra>",
+    marker: { size: D.stations.map(s => s.id === gauge ? 18 : 13), color: v.map(x => x ?? NaN),
+      colorscale: sc.cs, cmin: sc.min, cmax: sc.max, line: { color: "#191919", width: D.stations.map(s => s.id === gauge ? 3 : 1) },
+      colorbar: { title: { text: sc.t, side: "right" }, thickness: 12, len: 0.8 } } }],
+    { font: FONT, margin: { l: 50, r: 10, t: 10, b: 40 }, paper_bgcolor: "#fff", plot_bgcolor: "rgba(0,0,0,0)",
+      xaxis: { ...AX, title: "Longitude (°E)", range: [w0, e0] },
+      yaxis: { ...AX, title: "Latitude (°N)", range: [s0, n0], scaleanchor: "x", scaleratio: 1 / Math.cos(51.5 * Math.PI / 180) },
+      images: [{ source: D.domain.image, xref: "x", yref: "y", x: w0, y: n0, sizex: e0 - w0, sizey: n0 - s0, sizing: "stretch", layer: "below", opacity: 0.8 }] }, CFG);
+  const el = $("st-map"); el.removeAllListeners && el.removeAllListeners("plotly_click");
+  el.on("plotly_click", e => { gauge = e.points[0].customdata; $("st-gauge").value = gauge; stations(); });
+}
+const times = s => Array.from(s.values[Object.keys(s.values)[0]], (_, i) => new Date(Date.parse(s.t0) + i * s.step_min * 60000));
+function stations() {
+  if (!$("st-gauge").options.length) for (const s of D.stations) $("st-gauge").add(new Option(s.name, s.id));
+  $("st-gauge").value = gauge;
+  stationsMap();
+  // One panel per period: runs of the same period overlay, other periods get their own axis.
+  const periods = [...new Set(selected().map(x => x.r.period))], tr = [], lay = { font: FONT,
+    margin: { l: 60, r: 10, t: 30, b: 40 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    title: { text: `${ST[gauge].name}: observed and modelled water level (first 15 days shown; double-click a panel for the whole run)`, x: 0, font: { size: 13 } },
+    grid: { rows: Math.max(periods.length, 1), columns: 1, pattern: "independent", ygap: 0.25 },
+    legend: { orientation: "h", y: -0.12 }, hovermode: "x unified" };
+  periods.forEach((p, k) => {
+    const ax = k ? String(k + 1) : "", o = D.obs_series[p], t = times(o);
+    tr.push({ x: t, y: o.values[gauge], name: `Observed ${p}`, line: { color: OBS, width: 1.2 }, type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax });
+    for (const { id, r, color } of selected()) if (r.period === p) { const m = D.model_series[id];
+      tr.push({ x: times(m), y: m.values[gauge], name: runName(id), line: { color, width: 1.3 }, type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax }); }
+    lay["xaxis" + ax] = { ...AX, title: k === periods.length - 1 ? "Time (UTC)" : "", range: [t[0], new Date(+t[0] + 15 * 864e5)] };
+    lay["yaxis" + ax] = { ...AX, title: "Water level (m NAP)" };
+  });
+  $("st-ts").style.height = `${120 + 330 * Math.max(periods.length, 1)}px`;
+  Plotly.react("st-ts", tr, lay, CFG);
+  $("st-stats").innerHTML = "<tr><th>Run</th><th>RMSE (m)</th><th>Bias (m)</th><th>M2 amp err (cm)</th><th>M2 phase err (°)</th></tr>" +
+    selected().map(({ id, r, color }) => { const k = r.skill[gauge] || {};
+      return `<tr><td><span class="sw" style="background:${color}"></span>${esc(runName(id))}</td>${num("rmse_m", 2, "rmse_ok")(k)}${num("bias_m", 2)(k)}${num("M2_amp_err_m", 0, "M2_amp_ok", 100)(k)}${num("M2_phase_err_deg", 0, "M2_phase_ok")(k)}</tr>`; }).join("");
+}
+
+// ---------- Constituents
+function constituents() {
+  const c = $("co-name").value, names = D.stations.map(s => s.name), tr = (unit, key, mult) => {
+    const out = [], seen = new Set();
+    for (const { id, r, color } of selected()) {
+      if (!seen.has(r.period)) { seen.add(r.period);
+        out.push({ type: "scatter", mode: "markers", name: `Observed ${r.period}`, y: names,
+          x: D.stations.map(s => (r.skill[s.id] || {})[`${c}_${key}_obs_${unit}`] * mult),
+          marker: { symbol: "circle-open", size: 13, color: OBS, line: { width: 1.5 } } }); }
+      out.push({ type: "scatter", mode: "markers", name: runName(id), y: names,
+        x: D.stations.map(s => (r.skill[s.id] || {})[`${c}_${key}_model_${unit}`] * mult), marker: { size: 8, color } });
+    }
+    return out; };
+  const lay = (title, x) => ({ font: FONT, margin: { l: 250, r: 10, t: 30, b: 70 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    title: { text: title, x: 0, font: { size: 13 } }, xaxis: { ...AX, title: x }, yaxis: { ...AX, autorange: "reversed" },
+    legend: { orientation: "h", y: -0.2 } });
+  Plotly.react("co-amp", tr("m", "amp", 100), lay(`${c} amplitude`, "Amplitude (cm)"), CFG);
+  Plotly.react("co-pha", tr("deg", "phase", 1), lay(`${c} phase`, "Greenwich phase lag (°, UTC)"), CFG);
+  const rows = [];
+  for (const { id, r } of selected()) for (const s of D.stations) { const k = r.skill[s.id] || {};
+    rows.push({ run: runName(id), station: s.name, ao: k[`${c}_amp_obs_m`], am: k[`${c}_amp_model_m`], ae: k[`${c}_amp_err_m`],
+      po: k[`${c}_phase_obs_deg`], pm: k[`${c}_phase_model_deg`], pe: k[`${c}_phase_err_deg`],
+      aok: c === "M2" ? k.M2_amp_ok : null, pok: c === "M2" ? k.M2_phase_ok : null }); }
+  sortable($("co-table"), [{ k: "run", t: "Run" }, { k: "station", t: "Gauge" },
+    { k: "ao", t: "Amp obs (cm)", cell: num("ao", 1, null, 100) }, { k: "am", t: "Amp model (cm)", cell: num("am", 1, null, 100) },
+    { k: "ae", t: "Amp error (cm)", cell: num("ae", 1, "aok", 100) }, { k: "po", t: "Phase obs (°)", cell: num("po", 1) },
+    { k: "pm", t: "Phase model (°)", cell: num("pm", 1) }, { k: "pe", t: "Phase error (°)", cell: num("pe", 1, "pok") }], rows, "run");
+}
+
+// ---------- Skill
+function skill() {
+  const s = $("sk-run");
+  if (!s.options.length) { for (const r of D.runs) s.add(new Option(`${runName(r.run_id)} · ${r.period}`, r.run_id));
+    s.value = sel[sel.length - 1] || D.runs[D.runs.length - 1].run_id; s.onchange = skill; }
+  const r = RUN[s.value];
+  const rows = D.stations.map(st => ({ station: st.name, ...(r.skill[st.id] || {}) }));
+  sortable($("sk-table"), [{ k: "station", t: "Gauge" }, { k: "rmse_m", t: "RMSE (m)", cell: num("rmse_m", 2, "rmse_ok") },
+    { k: "bias_m", t: "Bias (m)", cell: num("bias_m", 2) }, { k: "corr", t: "Corr.", cell: num("corr", 3) },
+    { k: "M2_amp_err_m", t: "M2 amp err (cm)", cell: num("M2_amp_err_m", 0, "M2_amp_ok", 100) },
+    { k: "M2_phase_err_deg", t: "M2 phase err (°)", cell: num("M2_phase_err_deg", 0, "M2_phase_ok") },
+    { k: "S2_amp_err_m", t: "S2 amp err (cm)", cell: num("S2_amp_err_m", 0, null, 100) },
+    { k: "lag_min", t: "Lag (min)", cell: num("lag_min", 0) }], rows, "station");
+  $("sk-map").innerHTML = figure(r.figures.skill_map, "Skill map");
+  const names = D.stations.map(x => x.name), tr = [];
+  for (const { id, r: rr, color } of selected()) {
+    tr.push({ type: "scatter", mode: "markers", name: runName(id), legendgroup: id, y: names, marker: { size: 10, color },
+      x: D.stations.map(x => ((rr.skill[x.id] || {}).M2_amp_err_m ?? NaN) * 100), xaxis: "x", yaxis: "y" });
+    tr.push({ type: "scatter", mode: "markers", name: runName(id), legendgroup: id, showlegend: false, y: names, marker: { size: 10, color },
+      x: D.stations.map(x => (rr.skill[x.id] || {}).M2_phase_err_deg ?? NaN), xaxis: "x2", yaxis: "y" });
+  }
+  const band = (ax, h) => ({ type: "rect", xref: ax, yref: "paper", x0: -h, x1: h, y0: 0, y1: 1, fillcolor: "#efefef", line: { width: 0 }, layer: "below" });
+  Plotly.react("sk-cmp", tr, { font: FONT, margin: { l: 250, r: 10, t: 30, b: 80 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    grid: { rows: 1, columns: 2, pattern: "independent" },
+    xaxis: { ...AX, domain: [0, 0.47], title: "M2 amplitude error (cm)" }, xaxis2: { ...AX, domain: [0.53, 1], title: "M2 phase error (°)" },
+    yaxis: { ...AX, autorange: "reversed" },
+    shapes: [band("x", T.m2_amp_m * 100), band("x2", T.m2_phase_deg)], legend: { orientation: "h", y: -0.22 } }, CFG);
+  $("sk-static").innerHTML = [...D.comparisons.map(c => [c.title, c.image]), ...D.extra_figures.map(e => [e.title, e.image])]
+    .map(([t, src]) => `<h2>${esc(t)}</h2><div class="figwrap">${figure(src, t)}</div>`).join("");
+}
+
+// ---------- Fields
+function fields() {
+  const F = D.fields;
+  if (!F) { $("fi-none").hidden = false; $("fi-body").hidden = true; return; }
+  $("fi-sub").textContent = `${F.run_id} ${F.label}: tide only, Manning and boundary as in the run's provenance. Moments are taken at Vlissingen.`;
+  const names = { high_water: "High water", low_water: "Low water", peak_flood: "Peak flood", peak_ebb: "Peak ebb" };
+  const show = i => { const s = F.snapshots[i];
+    $("fi-img").innerHTML = figure(s.image, names[s.key]);
+    $("fi-buttons").querySelectorAll("button").forEach((b, k) => b.style.fontWeight = k === i ? "700" : "400"); };
+  $("fi-buttons").innerHTML = F.snapshots.map((s, i) => `<button data-i="${i}">${names[s.key]} · ${s.time} UTC</button>`).join("");
+  $("fi-buttons").querySelectorAll("button").forEach(b => b.onclick = () => show(+b.dataset.i));
+  show(0);
+  if (SINGLE) $("fi-map").outerHTML = `<p class="muted">The animation is in <code>map.html</code> next to the dashboard; it is not part of the single-file copy.</p>`;
+  else if (!$("fi-map").src) $("fi-map").src = "map.html";
+}
+
+// ---------- Provenance
+function provenance(id) {
+  const s = $("pv-run");
+  if (!s.options.length) { for (const r of D.runs) s.add(new Option(runName(r.run_id), r.run_id));
+    s.onchange = () => { location.hash = "provenance/" + s.value; };
+    $("pv-log").innerHTML = D.decision_log;
+    $("pv-copy").onclick = () => navigator.clipboard.writeText($("pv-json").textContent)
+      .then(() => $("pv-msg").textContent = "Copied.", () => $("pv-msg").textContent = "Copy failed: select the text instead."); }
+  s.value = RUN[id] ? id : (provenance.seen ? s.value : D.runs[D.runs.length - 1].run_id);
+  provenance.seen = true;
+  $("pv-json").textContent = JSON.stringify(RUN[s.value].provenance, null, 1);
+}
+
+// ---------- Routing: #page or #provenance/<run_id>
+const PAGES = { overview, setup, stations, constituents, skill, fields, provenance };
+const current = () => (location.hash.slice(1).split("/")[0] || "overview");
+function render(page) {
+  if (!PAGES[page]) page = "overview";
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === page));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + page));
+  if (["stations", "constituents", "skill"].includes(page)) runPickers({ stations: "st-runs", constituents: "co-runs", skill: "sk-runs" }[page]);
+  PAGES[page](location.hash.split("/")[1]);
+  document.querySelectorAll("section.on .js-plotly-plot").forEach(p => Plotly.Plots.resize(p));
+}
+$("st-metric").onchange = stations; $("st-gauge").onchange = () => { gauge = $("st-gauge").value; stations(); };
+$("co-name").onchange = constituents;
+if (SINGLE) document.querySelectorAll("[data-map]").forEach(a => a.replaceWith("map.html (not in the single-file copy)"));
+overview();
+window.addEventListener("hashchange", () => render(current()));
+render(current());
+</script>
+</body>
+</html>

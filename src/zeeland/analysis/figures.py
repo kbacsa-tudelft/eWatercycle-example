@@ -7,18 +7,24 @@ Usage: python -m zeeland.analysis.figures --run <run_id>
   constituents.png, skill.csv, skill.md, skill_map.png, setup.png
 --compare writes reports/figures/compare_<run_id>_vs_<run_id>/: m2_errors.png/.svg,
   comparison.csv, comparison.md (e.g. calibration vs validation, against the spec targets)
+       python -m zeeland.analysis.figures --fields runs/<run_id>
+--fields writes reports/figures/<run_id>/field_<moment>.png from a run folder with frequent map
+  output (sfincs_map.nc): water level at high water, low water, peak flood and peak ebb at
+  Vlissingen. Velocity is not shown: the runs do not write it.
 
 Model water levels come from /runs/<run_id>, observations from /stations; the spin-up
 (provenance attribute `spinup_days`, else the SFINCS config value) is left out everywhere.
-Times are UTC, levels m NAP. Field maps and animations need the model's map output, which the
-master does not hold, and are made separately.
+Times are UTC, levels m NAP. Field maps need the model's map output, which the master does
+not hold, so --fields reads a run folder.
 """
 
 import argparse
 from pathlib import Path
 
 import matplotlib as mpl
-import matplotlib.pyplot as plt
+
+mpl.use("Agg")  # files only; a GUI backend crashes when figures are made in a loop
+import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -356,6 +362,72 @@ def make_all(run_id: str, out_root: Path = OUT) -> Path:
     return out
 
 
+FIELD_NORM = mpl.colors.Normalize(vmin=-2.5, vmax=2.5)  # same scale as the map animation
+FIELD_MOMENTS = {
+    "high_water": "High water",
+    "low_water": "Low water",
+    "peak_flood": "Peak flood",
+    "peak_ebb": "Peak ebb",
+}
+
+
+def field_moments(level: pd.Series) -> dict:
+    """Times of high and low water and of the steepest rise (flood) and fall (ebb)."""
+    rate = level.diff()
+    return {
+        "high_water": level.idxmax(),
+        "low_water": level.idxmin(),
+        "peak_flood": rate.idxmax(),
+        "peak_ebb": rate.idxmin(),
+    }
+
+
+def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict:
+    """Water level on the grid at the four moments at Vlissingen, after the spin-up."""
+    style()
+    run_dir = Path(run_dir)
+    import json
+
+    prov = json.loads((run_dir / "provenance.json").read_text())
+    out = out_root / run_dir.name
+    out.mkdir(parents=True, exist_ok=True)
+    st = xr.open_dataset(run_dir / "stations.nc")
+    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as m:
+        t0 = m["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
+        m = m.sel(time=slice(t0, None))
+        i = list(map(str, st["station_id"].values)).index("vlissingen")
+        level = st["water_level"].isel(station=i).to_series()
+        level = level.reindex(pd.DatetimeIndex(m["time"].values), method="nearest")
+        cx, cy = m["corner_x"].values, m["corner_y"].values
+        extent = (cx.min(), cx.max(), cy.min(), cy.max())
+        written = {}
+        for key, t in field_moments(level).items():
+            frame = m.sel(time=t)
+            zs = np.where(frame["h"].values < dry_m, np.nan, frame["zs"].values)
+            fig, ax = plt.subplots(figsize=(8, 6.8))
+            _domain_background(ax)
+            im = ax.imshow(
+                zs, origin="lower", extent=extent, cmap="viridis", norm=FIELD_NORM,
+                interpolation="nearest",
+            )  # fmt: skip
+            x, y = float(st["x_rd"][i]), float(st["y_rd"][i])
+            ax.scatter([x], [y], s=50, color=SURFACE, edgecolors=INK, zorder=3)
+            ax.annotate("Vlissingen", (x, y), xytext=(6, 4), textcoords="offset points",
+                        fontsize=7, color=INK)  # fmt: skip
+            fig.colorbar(im, ax=ax, shrink=0.6, label="Water level (m NAP)")
+            ax.set_title(
+                f"{FIELD_MOMENTS[key]} at Vlissingen, {pd.Timestamp(t):%Y-%m-%d %H:%M} UTC: "
+                f"{run_dir.name} {prov.get('label', '')}\nwater level, cells with less than "
+                f"{dry_m * 100:.0f} cm of water left out (light blue = dry model cells)"
+            )
+            name = f"field_{key}.png"
+            fig.savefig(out / name)
+            plt.close(fig)
+            written[key] = {"time": f"{pd.Timestamp(t):%Y-%m-%d %H:%M}", "file": name}
+    (out / "fields.json").write_text(json.dumps(written, indent=1) + "\n")
+    return written
+
+
 def comparison(runs: list[Run], labels: list[str], tables: list[pd.DataFrame]) -> pd.DataFrame:
     """Long table: one row per run and gauge with RMSE, bias, M2/S2 errors and target checks."""
     rows = []
@@ -495,10 +567,14 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--run")
     group.add_argument("--compare", nargs="+", metavar="RUN_ID")
+    group.add_argument("--fields", type=Path, metavar="RUN_DIR")
     parser.add_argument("--labels", nargs="+", help="names for --compare runs, same order")
     args = parser.parse_args()
     if args.compare:
         print(f"wrote {make_comparison(args.compare, args.labels)}")
+    elif args.fields:
+        field_maps(args.fields)
+        print(f"wrote {OUT / args.fields.name}")
     else:
         print(f"wrote {make_all(args.run)}")
 
