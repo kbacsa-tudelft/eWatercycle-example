@@ -1,12 +1,14 @@
 """Interactive Leaflet map of the model data layers (Phase 6 dashboard page).
 
-Usage: python -m zeeland.analysis.webmap [--runs run_id ...]
+Usage: python -m zeeland.analysis.webmap [--runs run_id ...] [--field runs/<run_id>]
 Writes reports/dashboard/map.html with map_data.js, layer images and a vendored copy of
 Leaflet 1.9.4, so the page opens from disk without a server. Only the optional OpenStreetMap
 basemap needs internet; every data layer is local.
 
 Layers: bed level (m NAP) and its source, model domain and open boundary, boundary forcing
-points (FES2014 M2/S2, mean level), validation gauges coloured by the skill of a selected run.
+points (FES2014 M2/S2, mean level), validation gauges coloured by the skill of a selected run,
+and with --field the modelled water level on the full grid as an animation (one PNG per map
+output time after the spin-up; dry cells transparent).
 Rasters are reprojected to Web Mercator (EPSG:3857) so they line up with the basemap.
 """
 
@@ -17,6 +19,7 @@ from pathlib import Path
 
 import matplotlib as mpl
 import numpy as np
+import pandas as pd
 import rasterio
 import xarray as xr
 from pyproj import Transformer
@@ -39,6 +42,10 @@ BED_CMAP = mpl.colors.LinearSegmentedColormap.from_list(
     "bed", ["#0e3d7e", "#2370cd", "#84b9f3", "#cce3fd", "#efefef", "#f9a77d", "#c24f12"]
 )
 BED_NORM = mpl.colors.TwoSlopeNorm(vmin=-40.0, vcenter=0.0, vmax=10.0)
+# Water level: sequential, distinct from the bed level ramp underneath (dry cells show the bed).
+FIELD_CMAP = mpl.colormaps["viridis"]
+FIELD_NORM = mpl.colors.Normalize(vmin=-2.5, vmax=2.5)
+DRY_M = 0.05  # water depth below which a cell is drawn as dry
 SOURCE_COLORS = {"vaklodingen": "#257de0", "ahn": "#f47230", "emodnet": "#00b894"}
 SOURCE_LABELS = {
     "vaklodingen": "Vaklodingen (RWS surveys)",
@@ -197,10 +204,43 @@ def gauges(run_ids: list[str], out: Path) -> tuple[list, dict]:
     return feats, runs
 
 
+def field_frames(run_dir: Path, out: Path) -> dict:
+    """Water level on the full grid, one PNG per SFINCS map output time after the spin-up."""
+    prov = json.loads((run_dir / "provenance.json").read_text())
+    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as ds:
+        t0 = ds["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
+        ds = ds.sel(time=slice(t0, None))
+        cx, cy = ds["corner_x"].values, ds["corner_y"].values
+        transform = rasterio.transform.from_origin(
+            float(cx[0, 0]),
+            float(cy[-1, 0]),
+            float(cx[0, 1] - cx[0, 0]),
+            float(cy[1, 0] - cy[0, 0]),
+        )  # rows run south to north in SFINCS output; flipped below
+        frames, bounds = [], None
+        (out / "layers" / "field").mkdir(parents=True, exist_ok=True)
+        for k, t in enumerate(ds["time"].values):
+            zs = ds["zs"].isel(time=k).values
+            zs = np.where(ds["h"].isel(time=k).values < DRY_M, np.nan, zs)[::-1]
+            name = f"layers/field/zs_{k:03d}.png"
+            bounds = to_web_png(
+                zs, transform, "EPSG:28992", lambda a: FIELD_CMAP(FIELD_NORM(a)), out / name
+            )
+            frames.append({"time": f"{pd.Timestamp(t):%Y-%m-%d %H:%M}", "image": name})
+    return {
+        "run_id": run_dir.name,
+        "label": prov.get("label", ""),
+        "frames": frames,
+        "bounds": bounds,
+        "legend": gradient(FIELD_CMAP, FIELD_NORM, [-2, -1, 0, 1, 2]),
+        "dry_m": DRY_M,
+    }
+
+
 PAGE = Path(__file__).with_name("assets") / "map.html"  # template, __VERSION__ filled in
 
 
-def build(run_ids: list[str], out: Path = OUT) -> Path:
+def build(run_ids: list[str], out: Path = OUT, field: Path | None = None) -> Path:
     (out / "layers").mkdir(parents=True, exist_ok=True)
     shutil.copytree(LEAFLET, out / "vendor" / LEAFLET.name, dirs_exist_ok=True)
     rasters = raster_layers(out)
@@ -211,6 +251,7 @@ def build(run_ids: list[str], out: Path = OUT) -> Path:
         "gauges": gauge_feats,
         "runs": runs,
         "default_run": run_ids[-1] if run_ids else None,
+        "field": field_frames(field, out) if field else None,
     }
     (out / "map_data.js").write_text("window.MAPDATA = " + json.dumps(data) + ";\n")
     version = open_master().attrs["version"]
@@ -221,9 +262,12 @@ def build(run_ids: list[str], out: Path = OUT) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", nargs="*", help="run ids for gauge skill (default: all)")
+    parser.add_argument(
+        "--field", type=Path, help="run folder with 10-min map output to animate (runs/<run_id>)"
+    )
     args = parser.parse_args()
     run_ids = args.runs if args.runs is not None else sorted(open_master()["runs"].children)
-    print(f"wrote {build(run_ids)}")
+    print(f"wrote {build(run_ids, field=args.field)}")
 
 
 if __name__ == "__main__":

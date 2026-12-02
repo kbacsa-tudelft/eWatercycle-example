@@ -27,6 +27,11 @@
   .popup table { border-collapse:collapse; font-size:12px; }
   .popup td { padding:1px 6px 1px 0; } .popup td.v { text-align:right; font-variant-numeric:tabular-nums; }
   .popup img { width:360px; display:block; margin-top:6px; }
+  #field { margin-top:14px; padding-top:10px; border-top:1px solid var(--rule); }
+  #field .row { display:flex; gap:8px; align-items:center; }
+  #field input[type=range] { flex:1; }
+  #field button { font:inherit; padding:2px 10px; }
+  #ftime { font-variant-numeric:tabular-nums; font-size:12px; margin-top:4px; }
   .note { color:var(--ink-2); font-size:11px; margin-top:14px; }
   @media (max-width: 700px) { #wrap { flex-direction:column; } #side { width:100%; height:auto;
     max-height:40%; border-right:none; border-bottom:1px solid var(--rule); } }
@@ -46,6 +51,12 @@
       <option value="rmse_m">Water level RMSE</option>
     </select>
     <div id="period" class="sub" style="margin-top:6px"></div>
+    <div id="field" hidden>
+      <h1 style="font-size:14px">Water level on the model grid</h1>
+      <div class="sub" id="fsub"></div>
+      <div class="row"><button id="play">Play</button><input type="range" id="slider" min="0" value="0"></div>
+      <div id="ftime"></div>
+    </div>
     <div class="legend" id="legend"></div>
     <div class="note">Layers: use the control at the top right of the map. Click a gauge or
       boundary point for details. Basemaps need internet; all data layers are local.
@@ -61,6 +72,10 @@
 const D = window.MAPDATA;
 const map = L.map("map", { preferCanvas: true }).setView([51.55, 3.75], 10);
 L.control.scale({ imperial: false }).addTo(map);
+// Panes: water level animation above the static rasters, points above everything.
+map.createPane("field").style.zIndex = 405;
+map.createPane("points").style.zIndex = 450;
+const pts = L.canvas({ pane: "points" });
 // Basemaps. PDOK BRT-Achtergrondkaart (Dutch government, CC BY 4.0) is the default: it works
 // from a page opened from disk. It covers the Netherlands only. OpenStreetMap's tile servers
 // require a Referer header, which file:// pages do not send; serve the folder over http (see
@@ -80,7 +95,7 @@ const bed = img("bed_level", 0.85), src = img("bed_source", 0.7), dom = img("dom
 bed.addTo(map);
 
 const fmt = (v, d) => (v === null || v === undefined) ? "n/a" : v.toFixed(d);
-const bnd = L.layerGroup(D.boundary.map(p => L.circleMarker([p.lat, p.lon], { radius: 6,
+const bnd = L.layerGroup(D.boundary.map(p => L.circleMarker([p.lat, p.lon], { renderer: pts, radius: 6,
   color: "#191919", weight: 1, fillColor: "#f47230", fillOpacity: 1 }).bindPopup(
   `<div class="popup"><b>Boundary point ${p.id}</b><table>
    <tr><td>FES2014 M2</td><td class="v">${fmt(p.M2_amp_m, 3)} m / ${fmt(p.M2_phase_deg, 1)}°</td></tr>
@@ -120,7 +135,7 @@ function drawGauges() {
       <tr><td>S2 error</td><td class="v">${fmt(r.S2_amp_err_m * 100, 0)} cm / ${fmt(r.S2_phase_err_deg, 0)}°</td></tr>
       <tr><td>M4 error</td><td class="v">${fmt(r.M4_amp_err_m * 100, 0)} cm / ${fmt(r.M4_phase_err_deg, 0)}°</td></tr>` : "";
     const fig = r && r.figure ? `<a href="${r.figure}" target="_blank"><img src="${r.figure}" alt="Time series ${g.name}"></a>` : "";
-    L.circleMarker([g.lat, g.lon], { radius: 9, color: "#191919", weight: 1.5, fillColor: fill,
+    L.circleMarker([g.lat, g.lon], { renderer: pts, radius: 9, color: "#191919", weight: 1.5, fillColor: fill,
       fillOpacity: 1 }).bindTooltip(g.name).bindPopup(
       `<div class="popup"><b>${g.name}</b><table>${rows}</table>${fig}</div>`, { maxWidth: 400 })
       .addTo(gaugeLayer);
@@ -137,6 +152,10 @@ function legend(metric) {
     <div class="ticks">${b.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>`;
   for (const [k, title] of [["bed_source", "Bed level source"], ["domain", "Model domain"]])
     h += `<h2>${title}</h2>` + D.rasters[k].classes.map(c => `<div class="cls"><span class="sw" style="background:${c.color}"></span>${c.label}</div>`).join("");
+  if (D.field) { const f = D.field.legend;
+    h += `<h2>Water level (m NAP), animation</h2><div class="bar" style="background:linear-gradient(to right,${f.stops.map((c, i) => c + " " + f.stop_pos[i] + "%").join(",")})"></div>
+    <div class="ticks">${f.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>
+    <div class="note" style="margin-top:2px">Cells with less than ${D.field.dry_m * 100} cm of water are transparent (dry).</div>`; }
   h += `<h2>Points</h2><div class="cls"><span class="sw" style="background:#f47230;border-radius:50%"></span>Boundary forcing points</div>`;
   document.getElementById("legend").innerHTML = h;
 }
@@ -145,10 +164,30 @@ for (const [id, r] of Object.entries(D.runs)) sel.add(new Option(r.label, id));
 sel.value = D.default_run || sel.value;
 sel.onchange = document.getElementById("metric").onchange = drawGauges;
 drawGauges();
+// Water level animation: one image per map output time; images are preloaded, then swapped.
+const overlays = {};
+if (D.field) {
+  const F = D.field, fr = F.frames;
+  fr.forEach(f => { new Image().src = f.image; });
+  const wl = L.imageOverlay(fr[0].image, F.bounds, { opacity: 0.9, pane: "field" }).addTo(map);
+  overlays["Water level (animated)"] = wl;
+  const slider = document.getElementById("slider"), btn = document.getElementById("play");
+  document.getElementById("field").hidden = false;
+  document.getElementById("fsub").textContent = `${F.label} (${F.run_id}), every ` +
+    `${Math.round((Date.parse(fr[1].time) - Date.parse(fr[0].time)) / 60000)} min, tide only`;
+  slider.max = fr.length - 1;
+  const show = i => { slider.value = i; wl.setUrl(fr[i].image);
+    document.getElementById("ftime").textContent = fr[i].time + " UTC"; };
+  let timer = null;
+  btn.onclick = () => { if (timer) { clearInterval(timer); timer = null; btn.textContent = "Play"; }
+    else { timer = setInterval(() => show((+slider.value + 1) % fr.length), 150); btn.textContent = "Pause"; } };
+  slider.oninput = () => show(+slider.value);
+  show(0);
+}
 L.control.layers({ "BRT-Achtergrondkaart grey (NL)": brtGrey,
   "BRT-Achtergrondkaart (NL)": brt, "OpenStreetMap (needs http)": osm, "No basemap": blank }, {
   "Bed level (m NAP)": bed, "Bed level source": src, "Model domain and open boundary": dom,
-  "Boundary forcing points": bnd, "Validation gauges": gaugeLayer }, { collapsed: false }).addTo(map);
+  ...overlays, "Boundary forcing points": bnd, "Validation gauges": gaugeLayer }, { collapsed: false }).addTo(map);
 map.fitBounds(D.rasters.domain.bounds);
 </script>
 </body>
