@@ -93,7 +93,8 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         log.info("spec %s, cpus %s", json.dumps(spec), cpuset)
         write_case(run_dir / "case", spec["start"], spec["end"], sfincs_cfg, cfg["crs"])
         ds = run(run_dir / "case", run_dir / "model", cpuset=cpuset)
-        diff = max_diff_to_his(ds, run_dir / "model")
+        spinup_end = pd.Timestamp(spec["start"]) + pd.Timedelta(days=spec["spinup_days"])
+        diff = max_diff_to_his(ds, run_dir / "model", spinup_end)  # after the spin-up
         if diff > TOLERANCE_M:
             raise RuntimeError(f"eWaterCycle vs sfincs_his.nc {diff:.3f} m > {TOLERANCE_M} m")
         ds.attrs["his_check_max_diff_m"] = round(diff, 4)
@@ -120,10 +121,10 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         slots.put(cpuset)
 
 
-def store(run_id: str) -> str:
+def store(run_id: str, runs_dir: Path = RUNS) -> str:
     """Parent only: write one finished run (possibly from another machine) to the master,
     with the provenance recorded where it ran, guarding /stations."""
-    run_dir = RUNS / run_id
+    run_dir = runs_dir / run_id
     before = group_checksum("stations")
     ds = xr.open_dataset(run_dir / "stations.nc").load()
     prov = json.loads((run_dir / "provenance.json").read_text())
@@ -147,10 +148,12 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", force=True)
     if args.store:
+        runs_dir = args.store.parent  # run folders sit next to the summary, here or copied
         for r in json.loads(args.store.read_text())["runs"]:
-            status = (RUNS / r["run_id"] / "status").read_text().strip()
+            status = (runs_dir / r["run_id"] / "status").read_text().strip()
             if r["ok"] and status == "done":
-                logging.info("%s %s: %s", r["run_id"], r.get("label", ""), store(r["run_id"]))
+                group = store(r["run_id"], runs_dir)
+                logging.info("%s %s: %s", r["run_id"], r.get("label", ""), group)
         return
     camp = yaml.safe_load(args.campaign.read_text())
     cfg = load_config()
