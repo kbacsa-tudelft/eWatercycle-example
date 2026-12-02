@@ -243,7 +243,7 @@ def skill_map(table: pd.DataFrame, run: Run, out: Path) -> None:
         )
         label, title = "M2 amplitude error, model - observed (cm)", "M2 amplitude error"
         phase = table["M2_phase_err_deg"]
-        values = [f"{e:+.0f} cm / {p:+.0f}°" for e, p in zip(v, phase, strict=True)]
+        values = [f"{_signed(e)} cm / {_signed(p)}°" for e, p in zip(v, phase, strict=True)]
     else:
         v = table["rmse_m"]
         sc = ax.scatter(
