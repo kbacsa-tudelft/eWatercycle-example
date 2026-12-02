@@ -48,7 +48,10 @@
     <div id="period" class="sub" style="margin-top:6px"></div>
     <div class="legend" id="legend"></div>
     <div class="note">Layers: use the control at the top right of the map. Click a gauge or
-      boundary point for details. The basemap needs internet; all data layers are local.</div>
+      boundary point for details. Basemaps need internet; all data layers are local.
+      The BRT basemap covers the Netherlands only. For OpenStreetMap, serve this folder:
+      <code>python -m http.server -d reports/dashboard</code> and open
+      <code>http://localhost:8000/map.html</code>.</div>
   </div>
   <div id="map"></div>
 </div>
@@ -58,10 +61,19 @@
 const D = window.MAPDATA;
 const map = L.map("map", { preferCanvas: true }).setView([51.55, 3.75], 10);
 L.control.scale({ imperial: false }).addTo(map);
+// Basemaps. PDOK BRT-Achtergrondkaart (Dutch government, CC BY 4.0) is the default: it works
+// from a page opened from disk. It covers the Netherlands only. OpenStreetMap's tile servers
+// require a Referer header, which file:// pages do not send; serve the folder over http (see
+// the note in the sidebar) to use it.
+const pdok = (style) => L.tileLayer(
+  `https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/${style}/EPSG:3857/{z}/{x}/{y}.png`,
+  { maxZoom: 19, attribution: "Kaartgegevens &copy; Kadaster (BRT-Achtergrondkaart, CC BY 4.0)" });
+const brtGrey = pdok("grijs"), brt = pdok("standaard");
 const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
-  attribution: "&copy; OpenStreetMap contributors" });
+  attribution: "&copy; OpenStreetMap contributors",
+  referrerPolicy: "strict-origin-when-cross-origin" });
 const blank = L.layerGroup();
-osm.addTo(map);
+brtGrey.addTo(map);
 
 const img = (k, op) => L.imageOverlay(D.rasters[k].image, D.rasters[k].bounds, { opacity: op });
 const bed = img("bed_level", 0.85), src = img("bed_source", 0.7), dom = img("domain", 0.9);
@@ -133,7 +145,8 @@ for (const [id, r] of Object.entries(D.runs)) sel.add(new Option(r.label, id));
 sel.value = D.default_run || sel.value;
 sel.onchange = document.getElementById("metric").onchange = drawGauges;
 drawGauges();
-L.control.layers({ "OpenStreetMap": osm, "No basemap": blank }, {
+L.control.layers({ "BRT-Achtergrondkaart grey (NL)": brtGrey,
+  "BRT-Achtergrondkaart (NL)": brt, "OpenStreetMap (needs http)": osm, "No basemap": blank }, {
   "Bed level (m NAP)": bed, "Bed level source": src, "Model domain and open boundary": dom,
   "Boundary forcing points": bnd, "Validation gauges": gaugeLayer }, { collapsed: false }).addTo(map);
 map.fitBounds(D.rasters.domain.bounds);
