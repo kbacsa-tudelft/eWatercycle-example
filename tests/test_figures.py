@@ -51,3 +51,16 @@ def test_short_run_has_no_constituents():
     run = _fake_run(days=5)
     assert not run.long_enough_for_constituents
     assert "M2_amp_err_m" not in fg.skill(run)
+
+
+def test_comparison_flags_targets(tmp_path):
+    run = _fake_run()  # model = 0.9 x observed + 5 cm: M2 error -15 cm (gauge a), -10 cm (b)
+    df = fg.comparison([run, run], ["cal", "val"], [fg.skill(run)] * 2)
+    a = df[(df["run"] == "cal") & (df["station_id"] == "a")].iloc[0]
+    assert not a["M2_amp_ok"] and a["M2_phase_ok"] and a["rmse_ok"] is None  # not an RMSE gauge
+    fg.write_comparison(df, tmp_path)
+    fg.m2_error_plot(df, tmp_path)
+    md = (tmp_path / "comparison.md").read_text()
+    assert "cal vs val" in md and "-15 ✗" in md
+    assert (tmp_path / "m2_errors.svg").exists()
+    assert fg._signed(-0.4) == "0" and fg._signed(-3.6) == "-4" and fg._signed(2) == "+2"

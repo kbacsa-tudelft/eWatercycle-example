@@ -1,9 +1,12 @@
 """Standard figure set for one run (spec section 9), from the master dataset only.
 
 Usage: python -m zeeland.analysis.figures --run <run_id>
-Writes reports/figures/<run_id>/:
+       python -m zeeland.analysis.figures --compare <run_id> <run_id> [--labels A B]
+--run writes reports/figures/<run_id>/:
   timeseries_<station>_springneap.png/.svg, timeseries_<station>_peak.png/.svg
   constituents.png, skill.csv, skill.md, skill_map.png, setup.png
+--compare writes reports/figures/compare_<run_id>_vs_<run_id>/: m2_errors.png/.svg,
+  comparison.csv, comparison.md (e.g. calibration vs validation, against the spec targets)
 
 Model water levels come from /runs/<run_id>, observations from /stations; the spin-up
 (provenance attribute `spinup_days`, else the SFINCS config value) is left out everywhere.
@@ -29,6 +32,9 @@ from zeeland.model.bathymetry import load_config
 OUT = REPO_ROOT / "reports" / "figures"
 DOMAIN = REPO_ROOT / "data" / "model" / "domain" / "domain_200m.nc"
 SPRING_NEAP = pd.Timedelta(days=14.77)
+# Spec section 8 acceptance targets (owner may tighten)
+TARGET_M2_AMP_M, TARGET_M2_PHASE_DEG, TARGET_RMSE_M = 0.10, 10.0, 0.15
+RMSE_GAUGES = ("vlissingen", "hansweert")
 
 # Reference palette (dataviz skill, light surface), validated for CVD separation. Observed is
 # the reference series and wears the primary ink; the model takes categorical slot 1.
@@ -350,11 +356,151 @@ def make_all(run_id: str, out_root: Path = OUT) -> Path:
     return out
 
 
+def comparison(runs: list[Run], labels: list[str], tables: list[pd.DataFrame]) -> pd.DataFrame:
+    """Long table: one row per run and gauge with RMSE, bias, M2/S2 errors and target checks."""
+    rows = []
+    for run, label, t in zip(runs, labels, tables, strict=True):
+        if "M2_amp_err_m" not in t:
+            raise ValueError(f"{run.run_id} is too short for constituents (needs 14.77 days)")
+        period = f"{run.model.index[0]:%Y-%m-%d} to {run.model.index[-1]:%Y-%m-%d}"
+        for s, r in t.iterrows():
+            m2_ok = abs(r["M2_amp_err_m"]) <= TARGET_M2_AMP_M
+            ph_ok = abs(r["M2_phase_err_deg"]) <= TARGET_M2_PHASE_DEG
+            rows.append(
+                {
+                    "run": label,
+                    "run_id": run.run_id,
+                    "period": period,
+                    "station_id": s,
+                    "station": run.station_name[s],
+                    "rmse_m": r["rmse_m"],
+                    "bias_m": r["bias_m"],
+                    "M2_amp_err_m": r["M2_amp_err_m"],
+                    "M2_phase_err_deg": r["M2_phase_err_deg"],
+                    "S2_amp_err_m": r["S2_amp_err_m"],
+                    "S2_phase_err_deg": r["S2_phase_err_deg"],
+                    "M2_amp_ok": m2_ok,
+                    "M2_phase_ok": ph_ok,
+                    "rmse_ok": (r["rmse_m"] <= TARGET_RMSE_M) if s in RMSE_GAUGES else None,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def _signed(v: float) -> str:
+    """Rounded with sign, without a '-0'."""
+    return f"{round(v) + 0:+d}" if round(v) else "0"
+
+
+def write_comparison(df: pd.DataFrame, out: Path) -> None:
+    df.to_csv(out / "comparison.csv", index=False, float_format="%.4f")
+    mark = {True: "yes", False: "no"}
+    labels = list(dict.fromkeys(df["run"]))
+    wide = None
+    for label in labels:
+        d = df[df["run"] == label].set_index("station")
+        part = pd.DataFrame(
+            {
+                f"{label}: M2 amp (cm)": (d["M2_amp_err_m"] * 100).map(_signed)
+                + d["M2_amp_ok"].map({True: "", False: " ✗"}),
+                f"{label}: M2 phase (deg)": d["M2_phase_err_deg"].map(_signed)
+                + d["M2_phase_ok"].map({True: "", False: " ✗"}),
+                f"{label}: RMSE (m)": d["rmse_m"].map("{:.2f}".format),
+            }
+        )
+        wide = part if wide is None else wide.join(part)
+    lines = [
+        "# Skill per gauge: " + " vs ".join(labels),
+        "",
+        "Errors are model minus observed (negative phase: model tide early). ✗ = outside the "
+        f"spec targets: M2 amplitude within {TARGET_M2_AMP_M * 100:.0f} cm, M2 phase within "
+        f"{TARGET_M2_PHASE_DEG:.0f} deg at every gauge; RMSE below {TARGET_RMSE_M:.2f} m at "
+        "Vlissingen and Hansweert. RMSE compares tide-only runs with observed water levels, "
+        "which include surge.",
+        "",
+    ]
+    for label in labels:
+        d = df[df["run"] == label]
+        both = (d["M2_amp_ok"] & d["M2_phase_ok"]).sum()
+        rmse = d.dropna(subset=["rmse_ok"])
+        lines.append(
+            f"- **{label}** ({d['run_id'].iloc[0]}, {d['period'].iloc[0]} UTC): M2 targets met at "
+            f"{both} of {len(d)} gauges (amplitude {d['M2_amp_ok'].sum()}, phase "
+            f"{d['M2_phase_ok'].sum()}); RMSE target "
+            + ", ".join(
+                f"{r.station} {r.rmse_m:.2f} m {mark[bool(r.rmse_ok)]}" for r in rmse.itertuples()
+            )
+        )
+    lines += ["", wide.to_markdown(), ""]
+    (out / "comparison.md").write_text("\n".join(lines))
+
+
+def m2_error_plot(df: pd.DataFrame, out: Path) -> None:
+    """M2 amplitude and phase error per gauge for each run, with the target bands."""
+    labels = list(dict.fromkeys(df["run"]))
+    stations = list(dict.fromkeys(df["station"]))
+    y = np.arange(len(stations))
+    dodge = np.linspace(-0.18, 0.18, len(labels)) if len(labels) > 1 else [0.0]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 0.45 * len(stations) + 1.8), sharey=True)
+    panels = (
+        ("M2_amp_err_m", 100, TARGET_M2_AMP_M * 100, "M2 amplitude error (cm)"),
+        ("M2_phase_err_deg", 1, TARGET_M2_PHASE_DEG, "M2 phase error (deg)"),
+    )
+    for ax, (col, mult, target, title) in zip(axes, panels, strict=True):
+        ax.axvspan(-target, target, color=GRID, alpha=0.6, lw=0, zorder=0)
+        ax.axvline(0, color=INK_2, lw=0.8, zorder=1)
+        for k, (label, color, marker) in enumerate(zip(labels, SERIES, "osD^", strict=False)):
+            d = df[df["run"] == label].set_index("station").loc[stations]
+            ax.scatter(
+                d[col] * mult,
+                y + dodge[k],
+                s=42,
+                color=color,
+                marker=marker,
+                edgecolors=SURFACE,
+                linewidths=1.0,
+                label=label,
+                zorder=3,
+            )
+        ax.set_title(title)
+        ax.set_xlabel(
+            f"Model - observed ({'cm' if mult == 100 else 'deg'}); band = target ±{target:.0f}"
+        )
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(y, stations)
+    axes[0].invert_yaxis()
+    axes[0].legend(loc="lower left", bbox_to_anchor=(0, 1.08), ncols=len(labels))
+    fig.tight_layout()
+    for ext in ("png", "svg"):
+        fig.savefig(out / f"m2_errors.{ext}")
+    plt.close(fig)
+
+
+def make_comparison(
+    run_ids: list[str], labels: list[str] | None = None, out_root: Path = OUT
+) -> Path:
+    style()
+    runs = [Run(r) for r in run_ids]
+    labels = labels or [r.label() for r in runs]
+    df = comparison(runs, labels, [skill(r) for r in runs])
+    out = out_root / ("compare_" + "_vs_".join(run_ids))
+    out.mkdir(parents=True, exist_ok=True)
+    write_comparison(df, out)
+    m2_error_plot(df, out)
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", required=True)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--run")
+    group.add_argument("--compare", nargs="+", metavar="RUN_ID")
+    parser.add_argument("--labels", nargs="+", help="names for --compare runs, same order")
     args = parser.parse_args()
-    print(f"wrote {make_all(args.run)}")
+    if args.compare:
+        print(f"wrote {make_comparison(args.compare, args.labels)}")
+    else:
+        print(f"wrote {make_all(args.run)}")
 
 
 if __name__ == "__main__":
