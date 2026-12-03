@@ -20,6 +20,16 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
     a table against the spec section 8 targets.
   - `--fields runs/<run_id>` writes `field_<moment>.png`: water level and depth-averaged
     velocity at high water, low water, peak flood and peak ebb at Vlissingen.
+- **Input data figures** (`zeeland.analysis.inputs`, `reports/figures/inputs/`, dashboard
+  page "Data"), each with a caption in `captions.md`:
+  - bathymetry source per cell and vaklodingen survey year;
+  - NLLAT2018 (LAT → NAP). There are no points in Belgian waters, where the nearest value is
+    used.
+  - M2 and S2 along the boundary, FES2014 vs GTSM 2019. GTSM M2 is up to about 1.5 times
+    FES2014 on the north edge.
+  - GTSM surge at the boundary points for each storm;
+  - ERA5 pressure and wind at each storm peak, plus area-mean wind and pressure;
+  - Scheldt discharge 2018–2023 with the storm windows marked.
 - **Map** (`zeeland.analysis.webmap`, `reports/dashboard/map.html`). Leaflet 1.9.4,
   vendored.
   - Layers: bed level and its source, model domain and open boundary, boundary forcing

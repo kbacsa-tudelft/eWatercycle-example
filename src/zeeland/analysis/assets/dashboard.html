@@ -55,7 +55,7 @@
   <h1>Zeeland tidal model</h1>
   <div class="sub" id="hdr"></div>
   <nav id="nav">
-    <a href="#overview">Overview</a><a href="#setup">Model setup</a><a href="#stations">Stations</a>
+    <a href="#overview">Overview</a><a href="#setup">Model setup</a><a href="#data">Data</a><a href="#stations">Stations</a>
     <a href="#constituents">Tidal constituents</a><a href="#skill">Skill</a><a href="#fields">Fields</a>
     <a href="#provenance">Provenance</a>
   </nav>
@@ -99,6 +99,16 @@
   <div class="scroll"><table id="setup-bnd"></table></div>
   <p class="muted">FES2014 constituents at the master /boundary points; mean level from GTSM
     2018-2023. Click the setup figure to zoom.</p>
+</section>
+
+<section id="data">
+  <h2>Input data</h2>
+  <p class="muted">The data the model is built and forced with, as used: bed level sources,
+    the LAT to NAP conversion, the boundary tide (FES2014, with GTSM for comparison), the GTSM
+    surge and ERA5 wind and pressure for the storms, and the Scheldt discharge. Sources and
+    licences: <code>data/raw/*/SOURCE.md</code> and <code>reports/data_inventory.md</code>.
+    Click a figure to zoom.</p>
+  <div id="data-figs"></div>
 </section>
 
 <section id="stations">
@@ -167,12 +177,14 @@
   <div id="fi-none" class="card" hidden>No field run found: run a <code>field_*</code> campaign
     (map output every 10 minutes) and rebuild.</div>
   <div id="fi-body">
+    <div class="controls"><label>Field run<select id="fi-run"></select></label></div>
     <p class="muted" id="fi-sub"></p>
     <div class="controls" id="fi-buttons"></div>
     <div class="figwrap" id="fi-img"></div>
     <h2>Animation</h2>
-    <p class="muted">Water level on the full grid every 10 minutes: press Play in the map's
-      sidebar. The animation shows water level only; velocity is in the snapshots above.
+    <p class="muted">Water level on the full grid every 10 minutes: choose the animation (tidal
+      day or a storm) and press Play in the map's sidebar. The animations show water level only;
+      velocity is in the snapshots above.
       The spec's MP4 animation is replaced by this frame animation.</p>
     <iframe id="fi-map" title="Map with water level animation" loading="lazy"></iframe>
   </div>
@@ -291,6 +303,12 @@ function setup() {
     { k: "S2_amp_m", t: "S2 amp (m)", cell: num("S2_amp_m", 3) }, { k: "S2_phase_deg", t: "S2 phase (°)", cell: num("S2_phase_deg", 1) },
     { k: "mean_level_m", t: "Mean level (m NAP)", cell: num("mean_level_m", 3) },
     { k: "gtsm_distance_km", t: "To GTSM point (km)", cell: num("gtsm_distance_km", 1) }], s.boundary, "id");
+}
+
+// ---------- Data
+function data() {
+  $("data-figs").innerHTML = (D.inputs || []).map(m =>
+    `<div class="card"><b>${esc(m.title)}</b><p class="muted">${esc(m.caption)}</p><div class="figwrap">${figure(m.image, m.title)}</div></div>`).join("");
 }
 
 // ---------- Stations
@@ -430,17 +448,22 @@ function storms() {
 
 // ---------- Fields
 function fields() {
-  const F = D.fields;
-  if (!F) { $("fi-none").hidden = false; $("fi-body").hidden = true; return; }
-  $("fi-sub").textContent = `${F.run_id} ${F.label}: tide only, Manning and boundary as in the run's provenance. Moments are taken at Vlissingen.`;
+  const FS = D.fields || [];
+  if (!FS.length) { $("fi-none").hidden = false; $("fi-body").hidden = true; return; }
   const names = { high_water: "High water", low_water: "Low water", peak_flood: "Peak flood", peak_ebb: "Peak ebb" };
+  const rs = $("fi-run");
+  if (!rs.options.length) { FS.forEach((F, i) => rs.add(new Option(`${F.label} · ${F.snapshots[0].time.slice(0, 10)}`, i)));
+    rs.onchange = fields; }
+  const F = FS[+rs.value];
+  $("fi-sub").textContent = `${F.run_id} ${F.label}: ${F.event ? "storm forcing (tide + surge boundary, ERA5 wind and pressure)" : "tide only"}; ` +
+    "moments at Vlissingen" + (F.event ? " (high water = the storm peak)." : ".");
   const show = i => { const s = F.snapshots[i];
     $("fi-img").innerHTML = figure(s.image, names[s.key]);
     $("fi-buttons").querySelectorAll("button").forEach((b, k) => b.style.fontWeight = k === i ? "700" : "400"); };
   $("fi-buttons").innerHTML = F.snapshots.map((s, i) => `<button data-i="${i}">${names[s.key]} · ${s.time} UTC</button>`).join("");
   $("fi-buttons").querySelectorAll("button").forEach(b => b.onclick = () => show(+b.dataset.i));
   show(0);
-  if (SINGLE) $("fi-map").outerHTML = `<p class="muted">The animation is in <code>map.html</code> next to the dashboard; it is not part of the single-file copy.</p>`;
+  if (SINGLE) $("fi-map").outerHTML = `<p class="muted">The animations are in <code>map.html</code> next to the dashboard; they are not part of the single-file copy.</p>`;
   else if (!$("fi-map").src) $("fi-map").src = "map.html";
 }
 
@@ -458,7 +481,7 @@ function provenance(id) {
 }
 
 // ---------- Routing: #page or #provenance/<run_id>
-const PAGES = { overview, setup, stations, constituents, skill, fields, provenance };
+const PAGES = { overview, setup, data, stations, constituents, skill, fields, provenance };
 const current = () => (location.hash.slice(1).split("/")[0] || "overview");
 function render(page) {
   if (!PAGES[page]) page = "overview";

@@ -10,9 +10,11 @@ Figures are reused from reports/figures/<run_id>/ and made there first when miss
 --single-file also writes dashboard_single.html with scripts, data and figures inlined, for
 sharing; the Leaflet map stays a separate page.
 
-Pages: Overview, Model setup, Stations, Tidal constituents, Skill, Fields, Provenance.
-The field run is the latest run folder under runs/ from a `field_*` campaign (frequent map
-output, not stored in the master). The dashboard never writes to the master dataset.
+Pages: Overview, Model setup, Data (input figures), Stations, Tidal constituents, Skill, Fields,
+Provenance.
+Field runs are the latest run folders per label under runs/ from `field_*` campaigns (frequent
+map output, not stored in the master): the tidal day and one per storm. The dashboard never
+writes to the master dataset.
 """
 
 import argparse
@@ -28,6 +30,7 @@ import pandas as pd
 import xarray as xr
 from markdown_it import MarkdownIt
 
+from zeeland.analysis import inputs as input_figures
 from zeeland.analysis import storms as storm_skill
 from zeeland.analysis import webmap
 from zeeland.analysis.figures import (
@@ -171,28 +174,31 @@ def setup_data(default_run: str | None) -> dict:
     }
 
 
-def field_run() -> Path | None:
-    """Latest run folder of a field_* campaign that finished."""
-    found = []
-    for prov in RUNS.glob("run_*/provenance.json"):
-        status = prov.with_name("status").read_text().strip()
-        if json.loads(prov.read_text()).get("campaign", "").startswith("field") and status in (
-            "done",
-            "stored",
-        ):
-            found.append(prov.parent)
-    return max(found, key=lambda p: p.name) if found else None
+def field_runs() -> list[Path]:
+    """Finished runs of field_* campaigns, the latest per label: tide-only first, then storms
+    by date (from the run's forcing window)."""
+    latest: dict[str, Path] = {}
+    for prov_file in sorted(RUNS.glob("run_*/provenance.json")):
+        prov = json.loads(prov_file.read_text())
+        status = prov_file.with_name("status").read_text().strip()
+        if prov.get("campaign", "").startswith("field") and status in ("done", "stored"):
+            latest[prov.get("label", prov_file.parent.name)] = prov_file.parent  # sorted: latest
+
+    def order(run_dir: Path):
+        prov = json.loads((run_dir / "provenance.json").read_text())
+        return (bool(prov.get("event")), prov.get("forcing_window", ""))
+
+    return sorted(latest.values(), key=order)
 
 
-def fields_data(run_dir: Path | None) -> dict | None:
-    if run_dir is None:
-        return None
+def fields_data(run_dir: Path) -> dict:
     meta = FIG / run_dir.name / "fields.json"
     moments = json.loads(meta.read_text()) if meta.exists() else field_maps(run_dir)
     prov = json.loads((run_dir / "provenance.json").read_text())
     return {
         "run_id": run_dir.name,
         "label": prov.get("label", ""),
+        "event": prov.get("event", ""),
         "snapshots": [
             {"key": k, "time": v["time"], "image": _rel(FIG / run_dir.name / v["file"])}
             for k, v in moments.items()
@@ -228,6 +234,13 @@ def storms_data() -> list:
             }
         )
     return out
+
+
+def inputs_data() -> list:
+    """Input data figures with titles and captions (made when missing)."""
+    meta = input_figures.FIG / "inputs.json"
+    items = json.loads(meta.read_text()) if meta.exists() else input_figures.make_all()
+    return [{**m, "image": _rel(input_figures.FIG / m["file"])} for m in items]
 
 
 def comparisons() -> list:
@@ -286,11 +299,12 @@ def regenerate(run_ids: list[str]) -> None:
         if all(i in run_ids for i in ids):
             labels = pd.read_csv(d / "comparison.csv")["run"].drop_duplicates().tolist()
             make_comparison(ids, labels if len(labels) == len(ids) else None)
-    if frun := field_run():
+    for frun in field_runs():
         field_maps(frun)
     storm_skill.write_tables()
     for event in storm_skill.event_pairs():
         storm_figures(event)
+    input_figures.make_all()
 
 
 def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Path:
@@ -300,8 +314,8 @@ def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Pa
         regenerate(run_ids)
     selection = default_selection(run_ids)
     runs, model_series, obs_series = runs_data(run_ids)
-    frun = field_run()
-    webmap.build(run_ids, out, field=frun)  # map.html: gauge skill, layers, animation
+    fruns = field_runs()
+    webmap.build(run_ids, out, fields=fruns)  # map.html: gauge skill, layers, animations
     data = {
         "version": open_master().attrs["version"],
         "built": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
@@ -319,10 +333,11 @@ def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Pa
         "setup": setup_data(selection[-1] if selection else None),
         "comparisons": comparisons(),
         "storms": storms_data(),
+        "inputs": inputs_data(),
         "extra_figures": [
             {"title": t, "image": _rel(p)} for t, p in EXTRA_FIGURES.items() if p.exists()
         ],  # fmt: skip
-        "fields": fields_data(frun),
+        "fields": [fields_data(f) for f in fruns],
         "domain": {
             "image": _data_uri(out / "layers" / "domain.png"),  # small; Plotly loads it reliably
             "bounds": json.loads(
