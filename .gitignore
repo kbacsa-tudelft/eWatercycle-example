@@ -15,3 +15,4 @@ __pycache__/
 reports/figures/run_*/
 reports/dashboard/
 reports/figures/compare_*/
+reports/figures/storm_*/

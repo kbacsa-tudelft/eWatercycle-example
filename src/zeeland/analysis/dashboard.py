@@ -28,6 +28,7 @@ import pandas as pd
 import xarray as xr
 from markdown_it import MarkdownIt
 
+from zeeland.analysis import storms as storm_skill
 from zeeland.analysis import webmap
 from zeeland.analysis.figures import (
     RMSE_GAUGES,
@@ -38,6 +39,7 @@ from zeeland.analysis.figures import (
     field_maps,
     make_all,
     make_comparison,
+    storm_figures,
 )
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import open_master
@@ -198,6 +200,36 @@ def fields_data(run_dir: Path | None) -> dict | None:
     }
 
 
+def storms_data() -> list:
+    """Storm skill table rows and per-gauge figures for each event (made when missing)."""
+    events = storm_skill.event_pairs()
+    if not events:
+        return []
+    csv = storm_skill.OUT / "storm_skill.csv"
+    table = pd.read_csv(csv) if csv.exists() else storm_skill.write_tables().reset_index()
+    if set(table["event"]) != set(events):
+        table = storm_skill.write_tables().reset_index()
+    out = []
+    for event, pair in events.items():
+        d = FIG / f"storm_{event}"
+        if not (d / "captions.md").exists():
+            storm_figures(event)
+        rows = table[table["event"] == event]
+        out.append(
+            {
+                "event": event,
+                "storm_run": pair["storm"],
+                "tide_run": pair["tide"],
+                "rows": [{k: _clean(v) for k, v in r.items()} for r in rows.to_dict("records")],
+                "figures": {
+                    r["station_id"]: _rel(d / f"storm_{r['station_id']}.png")
+                    for r in rows.to_dict("records")
+                },
+            }
+        )
+    return out
+
+
 def comparisons() -> list:
     out = []
     for d in sorted(FIG.glob("compare_*")):
@@ -256,6 +288,9 @@ def regenerate(run_ids: list[str]) -> None:
             make_comparison(ids, labels if len(labels) == len(ids) else None)
     if frun := field_run():
         field_maps(frun)
+    storm_skill.write_tables()
+    for event in storm_skill.event_pairs():
+        storm_figures(event)
 
 
 def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Path:
@@ -283,6 +318,7 @@ def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Pa
         "obs_series": obs_series,
         "setup": setup_data(selection[-1] if selection else None),
         "comparisons": comparisons(),
+        "storms": storms_data(),
         "extra_figures": [
             {"title": t, "image": _rel(p)} for t, p in EXTRA_FIGURES.items() if p.exists()
         ],  # fmt: skip

@@ -147,6 +147,18 @@
   <div id="sk-cmp" class="chart" style="height:460px"></div>
   <p class="muted">Model minus observed. Grey band = spec target. Negative phase error = model tide
     early.</p>
+  <div id="sk-storms"><h2>Storms</h2>
+    <div class="controls"><label>Event<select id="sk-event"></select></label>
+      <label>Gauge<select id="sk-sgauge"></select></label></div>
+    <p class="muted" id="sk-ssub"></p>
+    <div class="scroll"><table id="sk-stable"></table></div>
+    <div class="figwrap" id="sk-sfig" style="margin-top:10px"></div>
+    <p class="muted">Storm run: tide + surge boundary, ERA5 wind and pressure, Scheldt discharge;
+      twin: tide only. Peak error and timing against the observed peak (model searched within
+      12 h). Surge = storm run minus twin, observed surge = observations minus a tidal
+      prediction of the year. * = at or behind the Oosterscheldekering, open in the model but
+      closed during the event: not judged. Peak errors are dominated by the too-small model
+      tide (see Tidal constituents).</p></div>
   <div id="sk-static"></div>
 </section>
 
@@ -387,8 +399,33 @@ function skill() {
     xaxis: { ...AX, domain: [0, 0.47], title: "M2 amplitude error (cm)" }, xaxis2: { ...AX, domain: [0.53, 1], title: "M2 phase error (°)" },
     yaxis: { ...AX, autorange: "reversed" },
     shapes: [band("x", T.m2_amp_m * 100), band("x2", T.m2_phase_deg)], legend: { orientation: "h", y: -0.22 } }, CFG);
+  storms();
   $("sk-static").innerHTML = [...D.comparisons.map(c => [c.title, c.image]), ...D.extra_figures.map(e => [e.title, e.image])]
     .map(([t, src]) => `<h2>${esc(t)}</h2><div class="figwrap">${figure(src, t)}</div>`).join("");
+}
+
+function storms() {
+  const S = D.storms || [];
+  if (!S.length) { $("sk-storms").hidden = true; return; }
+  const ev = $("sk-event"), g = $("sk-sgauge");
+  if (!ev.options.length) {
+    for (const e of S) ev.add(new Option(e.event, e.event));
+    for (const r of S[0].rows) g.add(new Option(r.station, r.station_id));
+    g.value = "vlissingen"; ev.onchange = g.onchange = storms; }
+  const e = S.find(x => x.event === ev.value);
+  $("sk-ssub").textContent = `Storm run ${e.storm_run} (${RUN[e.storm_run] ? RUN[e.storm_run].period : ""}) vs tide-only twin ${e.tide_run}.`;
+  const rows = e.rows.map(r => ({ ...r, gauge: r.station + (r.barrier_affected ? " *" : "") }));
+  sortable($("sk-stable"), [{ k: "gauge", t: "Gauge" },
+    { k: "peak_obs_m", t: "Peak obs (m)", cell: num("peak_obs_m", 2) },
+    { k: "peak_model_m", t: "Peak model (m)", cell: num("peak_model_m", 2) },
+    { k: "peak_err_m", t: "Peak error (m)", cell: num("peak_err_m", 2) },
+    { k: "peak_time_err_min", t: "Timing (min)", cell: num("peak_time_err_min", 0) },
+    { k: "surge_peak_obs_m", t: "Surge peak obs (m)", cell: num("surge_peak_obs_m", 2) },
+    { k: "surge_peak_model_m", t: "Surge peak model (m)", cell: num("surge_peak_model_m", 2) },
+    { k: "surge_rmse_m", t: "Surge RMSE (m)", cell: num("surge_rmse_m", 2) },
+    { k: "rmse_storm_run_m", t: "RMSE storm run (m)", cell: num("rmse_storm_run_m", 2) },
+    { k: "rmse_tide_run_m", t: "RMSE tide run (m)", cell: num("rmse_tide_run_m", 2) }], rows, "gauge");
+  $("sk-sfig").innerHTML = figure(e.figures[g.value], `Storm ${e.event} at ${g.value}`);
 }
 
 // ---------- Fields

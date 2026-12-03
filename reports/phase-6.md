@@ -1,8 +1,8 @@
 # Phase 6 report: figures, map and dashboard
 
 Date: 2026-12-03 · Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**.
-Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures wait for the Phase 5
-storm runs.
+Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures cover the three Phase 5
+events (Ciara, Corrie, Pia); the storm animation is still open.
 
 ## What was done
 
@@ -34,12 +34,13 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
   - Model setup: setup figure, grid statistics, boundary points.
   - Stations: gauge map; time series with up to 4 runs overlaid, one panel per period.
   - Tidal constituents: M2, S2 or M4, per run.
-  - Skill: sortable table, skill map, run comparison against the target bands.
+  - Skill: sortable table, skill map, run comparison against the target bands, and a Storms
+    section (event and gauge: storm skill table and figure).
   - Fields: four snapshots, plus the map with the animation.
   - Provenance: per run, with "Copy as JSON", plus the decision log.
 
-  `--single-file` writes an 11 MB copy with everything inlined except the map. The whole
-  folder is 24 MB, against the spec limit of about 100 MB.
+  `--single-file` writes a copy with everything inlined except the map. The whole folder
+  is 36 MB, against the spec limit of about 100 MB.
 - **Field run** (`campaigns/field_2021.yaml`, run locally with `--no-write`): 12 to 14 July
   2021, Manning 0.030, tide only, map output every 10 minutes with velocity (`storevel = 1`).
   It took 3.5 minutes. The eWaterCycle check passed (1.4 mm) and the run is not stored in the
@@ -51,22 +52,22 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 
 | Figure | Status |
 | --- | --- |
-| Gauge time series | Done: spring-neap window and a 3-day window around the highest observed level. A true storm window needs the storm runs. |
+| Gauge time series | Done: spring-neap window and a 3-day window around the highest observed level for every run; storm window per event and gauge (`figures --storm <event>`: water level of observed, storm run and tide-only twin, plus observed vs model surge) for Ciara, Corrie and Pia. |
 | Constituent comparison | Done (hatyan, nodal factors on, same times for model and observations). |
 | Skill table | Done (CSV and Markdown, plus a sortable table in the dashboard). |
 | Skill map | Done, on the model domain (matplotlib). No cartopy/contextily basemap: the domain outline is clearer and needs no tiles. |
 | Field maps | Done: water level and depth-averaged velocity at the four moments. |
-| Animation | One tidal day as a frame animation on the map (no MP4: decision log). The storm animation needs the storm runs. |
+| Animation | One tidal day as a frame animation on the map (no MP4: decision log). Storm animation: not done yet; it needs a field run with map output every 10 min around a storm peak (e.g. Pia, 21 Dec 2023). |
 | Model setup figure | Done. The Oosterscheldekering is not drawn: it is not represented in the SFINCS grid. |
 
 ## Acceptance checks
 
 | Check | Result |
 | --- | --- |
-| All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 12 runs, the comparison and the field maps. |
-| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 14 files (12 runs, 1 comparison, 1 field run). |
+| All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 18 runs, the comparison, the field maps, the storm table and the storm figures (about 4 min). |
+| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 23 files (18 runs, 1 comparison, 1 field run, 3 storm events). |
 | Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Partly checked**: every page was rendered from `file://` in headless Firefox and screenshotted. Not checked: Chrome, the browser console, and the network actually switched off. The map's basemap tiles need the network; all data layers are local. |
-| Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for the 12 runs. Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
+| Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for the 18 runs. Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
 | Storing a new run updates the dashboard without manual steps | **Implemented, not yet exercised**: the rebuild runs after the next stored campaign or `--store`. |
 
 ## Findings
@@ -88,8 +89,8 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 
 ## Open items
 
-- Storm window time series and storm animation: they need the Phase 5 storm runs (events to
-  be chosen by the owner; ERA5 forcing still has to be connected to SFINCS).
+- Storm animation: a field run of the storm forcing around a peak (about 30 min on the PC),
+  then add it to the map next to the tidal-day animation.
 - Check the dashboard in Chrome with the network off and the console open.
 - When D-Flow FM replaces SFINCS: rerun the field run and the campaigns. Figures and dashboard
   need no change, because they read only the master and the run folders.

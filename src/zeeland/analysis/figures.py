@@ -8,6 +8,7 @@ Usage: python -m zeeland.analysis.figures --run <run_id>
 --compare writes reports/figures/compare_<run_id>_vs_<run_id>/: m2_errors.png/.svg,
   comparison.csv, comparison.md (e.g. calibration vs validation, against the spec targets)
        python -m zeeland.analysis.figures --fields runs/<run_id>
+       python -m zeeland.analysis.figures --storm <event>   (storm run + twin, surge)
 --fields writes reports/figures/<run_id>/field_<moment>.png from a run folder with frequent map
   output (sfincs_map.nc): water level at high water, low water, peak flood and peak ebb at
   Vlissingen, with depth-averaged velocity when the run wrote it (storevel = 1).
@@ -525,6 +526,68 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
     return written
 
 
+def storm_figures(event: str, out_root: Path = OUT) -> Path:
+    """Per gauge: water level (observed, storm run, tide-only twin) and surge (observed vs
+    storm minus twin) over the event window after the spin-up."""
+    from zeeland.analysis import storms
+    from zeeland.master.io import validation_stations
+
+    style()
+    pair = storms.event_pairs()[event]
+    storm, tide = storms.model_series(pair["storm"]), storms.model_series(pair["tide"])
+    obs_all = validation_stations()
+    ids = list(map(str, obs_all["station_id"].values))
+    names = dict(zip(ids, map(str, obs_all["station_name"].values), strict=True))
+    out = out_root / f"storm_{event}"
+    out.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for s in storm.columns:
+        series = obs_all["water_level"].isel(station=ids.index(s)).to_series()
+        obs = series.reindex(storm.index)
+        pred = storms.tidal_prediction(series[str(storm.index[0].year)], storm.index)
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 5.6), sharex=True)
+        ax1.plot(obs.index, obs, color=OBSERVED, lw=1.0, label="Observed")
+        ax1.plot(storm.index, storm[s], color=SERIES[0], lw=1.2,
+                 label=f"Storm run ({pair['storm']})")  # fmt: skip
+        ax1.plot(tide.index, tide[s], color=SERIES[1], lw=1.0,
+                 label=f"Tide only ({pair['tide']})")  # fmt: skip
+        ax1.set_ylabel("Water level (m NAP)")
+        ax1.legend(loc="upper left", ncols=3)
+        ax2.plot(obs.index, obs - pred, color=OBSERVED, lw=1.0, label="Observed surge")
+        ax2.plot(storm.index, storm[s] - tide[s], color=SERIES[0], lw=1.2,
+                 label="Model surge (storm minus tide only)")  # fmt: skip
+        ax2.set_ylabel("Surge (m)")
+        ax2.set_xlabel("Time (UTC)")
+        ax2.legend(loc="upper left", ncols=2)
+        ax2.margins(x=0)
+        for ax in (ax1, ax2):  # headroom for the legends
+            lo, hi = ax.get_ylim()
+            ax.set_ylim(lo, hi + 0.25 * (hi - lo))
+        barrier = (
+            " (barrier open in the model, closed in reality)" if s in storms.BARRIER_GAUGES else ""
+        )
+        ax1.set_title(f"{names[s]}{barrier}: storm {event}")
+        fig.autofmt_xdate()
+        for ext in ("png", "svg"):
+            fig.savefig(out / f"storm_{s}.{ext}")
+        plt.close(fig)
+        entries.append(f"- **storm_{s}.png/.svg**: {names[s]}{barrier}: water level (m NAP) and "
+                       "surge (m), observed and modelled.\n")  # fmt: skip
+    a = open_master()[f"runs/{pair['storm']}"].attrs
+    (out / "captions.md").write_text(
+        f"# Figure captions: storm {event}\n\nStorm run {pair['storm']} ({a.get('label', '')}) "
+        f"and tide-only twin {pair['tide']}, {_span(storm.index[0], storm.index[-1])} "
+        f"(spin-up excluded). Model: {a.get('model')}, {a.get('roughness')}; storm run sea "
+        f"boundary: {a.get('boundary')}; meteo: {a.get('meteo')}; discharge: "
+        f"{a.get('discharge')}. Observations: Rijkswaterstaat gauges, master v"
+        f"{a.get('master_version')} /stations. Observed surge = observations minus a hatyan "
+        f"tidal prediction (list 'year', nodal factors) from the observations of "
+        f"{storm.index[0].year}; model surge = storm run minus tide-only twin.\n\n"
+        + "".join(entries)
+    )
+    return out
+
+
 def comparison(runs: list[Run], labels: list[str], tables: list[pd.DataFrame]) -> pd.DataFrame:
     """Long table: one row per run and gauge with RMSE, bias, M2/S2 errors and target checks."""
     rows = []
@@ -677,10 +740,13 @@ def main() -> None:
     group.add_argument("--run")
     group.add_argument("--compare", nargs="+", metavar="RUN_ID")
     group.add_argument("--fields", type=Path, metavar="RUN_DIR")
+    group.add_argument("--storm", metavar="EVENT", help="e.g. pia_2023 (event in the master)")
     parser.add_argument("--labels", nargs="+", help="names for --compare runs, same order")
     args = parser.parse_args()
     if args.compare:
         print(f"wrote {make_comparison(args.compare, args.labels)}")
+    elif args.storm:
+        print(f"wrote {storm_figures(args.storm)}")
     elif args.fields:
         field_maps(args.fields)
         print(f"wrote {OUT / args.fields.name}")
