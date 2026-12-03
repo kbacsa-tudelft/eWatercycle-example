@@ -7,6 +7,7 @@ Campaign file:
     name: calibration_2019
     cpus_per_run: 4             # each run's container is pinned to its own block of CPUs
     defaults: {start: "2019-02-26", end: "2019-05-01", spinup_days: 3, boundary: tide}
+    # optional per run or in defaults: meteo: true, discharge: true, event: <name>
     runs:
       - {label: n0.020, parameters: {manning: 0.020}}
       - {label: n0.024, parameters: {manning: 0.024}}
@@ -88,7 +89,9 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         set_status(run_dir, "running")
         cfg = load_config()
         sfincs_cfg = copy.deepcopy(cfg["sfincs"])
-        sfincs_cfg["boundary"] = spec["boundary"]
+        for key in ("boundary", "meteo", "discharge"):  # storm switches, off unless given
+            if key in spec:
+                sfincs_cfg[key] = spec[key]
         sfincs_cfg["parameters"].update(spec.get("parameters", {}))
         log.info("spec %s, cpus %s", json.dumps(spec), cpuset)
         write_case(run_dir / "case", spec["start"], spec["end"], sfincs_cfg, cfg["crs"])
@@ -102,6 +105,7 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         prov = provenance(run_dir / "case") | {
             "campaign": spec["campaign"],
             "label": spec.get("label", ""),
+            "event": spec.get("event", ""),
             "spinup_days": spec["spinup_days"],
             "his_check_max_diff_m": round(diff, 4),
             "host": socket.gethostname(),
