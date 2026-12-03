@@ -145,6 +145,16 @@ def provenance(case: Path) -> dict:
         "forcing_window": f"{inp['tstart']} to {inp['tstop']} UTC",
         "roughness": f"uniform Manning {inp['manning']} s m-1/3",
         "boundary": boundary_text(case),
+        "meteo": (
+            "ERA5 wind and pressure (master /meteo), 10 km RD grid, baro on, default wind drag"
+            if "netamuamvfile" in inp
+            else "none"
+        ),
+        "discharge": (
+            "Scheldt at Schelle (master /discharge, daily, computed) as a point source"
+            if "srcfile" in inp
+            else "none"
+        ),
         "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 

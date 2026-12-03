@@ -3,6 +3,7 @@
 Water level (m NAP) = mean level of the point + astronomical tide. The mean level is the mean of
 the GTSM total water level over the whole master period (2018-2023) at that point, so the
 prediction sits on the same NAP datum as the observations without carrying surge.
+Storm runs add the GTSM surge (`gtsm_surge`): mean level + FES2014 tide + GTSM non-tidal residual.
 """
 
 import hatyan
@@ -50,3 +51,36 @@ def tide_only_levels(boundary: xr.Dataset, mean_level: xr.DataArray, start, end)
     wl = fes_tide(boundary, times) + mean_level.values[None, :]
     wl.attrs = {"long_name": "tide-only water level (mean level + FES2014)", "units": "m"}
     return wl
+
+
+def gtsm_surge(boundary: xr.Dataset, start, end) -> xr.DataArray:
+    """Non-tidal residual of the GTSM total water level at every boundary point on [start, end).
+
+    GTSM's own tide comes from a hatyan analysis (constituent list "year", nodal factors) of
+    hourly GTSM values over the calendar year of `start`; the residual is the 10-min total
+    minus that prediction; gaps up to 1 h are filled linearly. The prediction includes the
+    year's mean (A0), so the residual has
+    zero mean over that year: surge only, no mean-level anomaly. `boundary` is the full master
+    /boundary group (it needs the whole year).
+    """
+    year = pd.Timestamp(start).year
+    times = pd.date_range(start, end, freq="10min", inclusive="left")
+    wl = boundary["water_level"].sel(time=slice(f"{year}-01-01", f"{year}-12-31T23:59"))
+    out = np.empty((times.size, boundary.sizes["bnd_point"]), dtype="float64")
+    for p in range(boundary.sizes["bnd_point"]):
+        series = wl.isel(bnd_point=p).to_series().dropna()
+        hourly = series[series.index.minute == 0]
+        ts = pd.DataFrame({"values": hourly.to_numpy()}, index=hourly.index.tz_localize("UTC"))
+        comp = hatyan.analysis(ts, "year", **SETTINGS)
+        tide = hatyan.prediction(comp, times=times.tz_localize("UTC"))["values"].to_numpy()
+        residual = pd.Series(series.reindex(times).to_numpy() - tide, index=times)
+        # GTSM has isolated missing 10-min values (up to 5 in a row in the storm windows);
+        # the residual varies slowly, so gaps up to 1 h are filled linearly. Longer gaps stay
+        # NaN and write_case refuses the window.
+        out[:, p] = residual.interpolate("time", limit=6).bfill(limit=6).to_numpy()
+    return xr.DataArray(
+        out,
+        dims=("time", "bnd_point"),
+        coords={"time": times, "bnd_point": boundary["bnd_point"].values},
+        attrs={"long_name": "GTSM non-tidal residual (total minus hatyan tide)", "units": "m"},
+    )
