@@ -24,6 +24,7 @@ from ewatercycle.base.parameter_set import ParameterSet
 
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import open_master, validation_stations, write_run
+from zeeland.model.sfincs import BOUNDARY_FILE
 from zeeland.plugin.sfincs import BMI_IMAGE, TIME_FMT, Sfincs, read_inp
 
 DT_EXCHANGE = 600.0  # s
@@ -114,6 +115,12 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def boundary_text(case: Path) -> str:
+    """The sea boundary the case was written with (write_case records it)."""
+    f = case / BOUNDARY_FILE
+    return f.read_text().strip() if f.exists() else "unknown (case written before boundary.txt)"
+
+
 def provenance(case: Path) -> dict:
     inp = read_inp(case / "sfincs.inp")
     files = ["sfincs.inp"] + [v for k, v in inp.items() if k.endswith("file")]
@@ -137,7 +144,7 @@ def provenance(case: Path) -> dict:
         "input_sha256": json.dumps({f: sha256(case / f) for f in files}),
         "forcing_window": f"{inp['tstart']} to {inp['tstop']} UTC",
         "roughness": f"uniform Manning {inp['manning']} s m-1/3",
-        "boundary": "master /boundary water_level (GTSM total water level, m NAP)",
+        "boundary": boundary_text(case),
         "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 

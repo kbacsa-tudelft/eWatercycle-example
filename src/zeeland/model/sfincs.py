@@ -76,6 +76,15 @@ def obs_points(domain: xr.Dataset, x, y, max_bed: float) -> tuple[np.ndarray, np
     return cx[i], cy[i]
 
 
+# Which sea boundary a case was written with, read back for the run provenance.
+BOUNDARY_FILE = "boundary.txt"
+BOUNDARY_TEXT = {
+    "tide": "tide only: FES2014 tide (hatyan prediction, nodal factors) at the master /boundary "
+    "points + their mean GTSM water level 2018-2023, m NAP",
+    "total": "master /boundary water_level (GTSM total water level, m NAP)",
+}
+
+
 def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> dict:
     """Write a SFINCS case for [start, end) into `case`. Returns the sfincs.inp keywords."""
     case.mkdir(parents=True, exist_ok=True)
@@ -121,6 +130,7 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
         **sfincs_cfg["parameters"],
     }
     (case / "sfincs.inp").write_text("".join(f"{k:<16}= {v}\n" for k, v in inp.items()))
+    (case / BOUNDARY_FILE).write_text(BOUNDARY_TEXT[sfincs_cfg["boundary"]] + "\n")
     return inp
 
 
