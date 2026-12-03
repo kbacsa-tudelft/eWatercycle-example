@@ -413,11 +413,20 @@ def make_all(run_id: str, out_root: Path = OUT) -> Path:
     return out
 
 
-FIELD_NORM = mpl.colors.Normalize(vmin=-2.5, vmax=2.5)  # same scale as the map animation
+def field_norm(zs_max: float) -> mpl.colors.Normalize:
+    """Water level scale from -2.5 m NAP to the field's maximum (at least +2.5), half metres:
+    tides keep +-2.5 m, storms (peaks 3.5-4.5 m NAP) are not clipped. Shared with the map."""
+    return mpl.colors.Normalize(vmin=-2.5, vmax=max(2.5, float(np.ceil(zs_max * 2) / 2)))
+
+
+def speed_norm(speed_p99: float) -> mpl.colors.Normalize:
+    """Speed scale from 0 to the field's 99th percentile (at least 1.5 m/s), half m/s."""
+    return mpl.colors.Normalize(vmin=0.0, vmax=max(1.5, float(np.ceil(speed_p99 * 2) / 2)))
+
+
 SPEED_CMAP = mpl.colors.LinearSegmentedColormap.from_list(
     "speed", ["#f2f7fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
 )  # sequential blue (palette reference)
-SPEED_NORM = mpl.colors.Normalize(vmin=0.0, vmax=1.5)
 QUIVER_STEP = 12  # cells between velocity arrows (2.4 km on the 200 m grid)
 FIELD_MOMENTS = {
     "high_water": "High water",
@@ -458,7 +467,14 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
         cx, cy = m["corner_x"].values, m["corner_y"].values
         extent = (cx.min(), cx.max(), cy.min(), cy.max())
         written = {}
-        for key, t in field_moments(level).items():
+        moments = field_moments(level)
+        snap = m.sel(time=list(moments.values()))
+        wet = snap["h"] >= dry_m
+        norm = field_norm(float(snap["zs"].where(wet).max()))
+        if "u" in snap and "v" in snap:
+            spd = np.hypot(snap["u"], snap["v"]).where(wet).values
+            snorm = speed_norm(float(np.nanpercentile(spd, 99)))
+        for key, t in moments.items():
             frame = m.sel(time=t)
             dry = frame["h"].values < dry_m
             vel = "u" in frame and "v" in frame  # only runs with storevel = 1
@@ -472,7 +488,7 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
                             fontsize=7, color=INK)  # fmt: skip
             zs = np.where(dry, np.nan, frame["zs"].values)
             im = axes[0].imshow(
-                zs, origin="lower", extent=extent, cmap="viridis", norm=FIELD_NORM,
+                zs, origin="lower", extent=extent, cmap="viridis", norm=norm,
                 interpolation="nearest",
             )  # fmt: skip
             fig.colorbar(im, ax=axes[0], shrink=0.6, label="Water level (m NAP)")
@@ -482,7 +498,7 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
                 v = np.where(dry, np.nan, frame["v"].values)
                 im = axes[1].imshow(
                     np.hypot(u, v), origin="lower", extent=extent, cmap=SPEED_CMAP,
-                    norm=SPEED_NORM, interpolation="nearest",
+                    norm=snorm, interpolation="nearest",
                 )  # fmt: skip
                 fig.colorbar(im, ax=axes[1], shrink=0.6, label="Depth-averaged speed (m/s)")
                 k = QUIVER_STEP  # arrows every k cells, direction only (unit length)

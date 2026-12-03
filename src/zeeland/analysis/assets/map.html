@@ -53,7 +53,9 @@
     <div id="period" class="sub" style="margin-top:6px"></div>
     <div id="field" hidden>
       <h1 style="font-size:14px">Water level on the model grid</h1>
-      <div class="sub" id="fsub"></div>
+      <label for="fsel">Animation</label>
+      <select id="fsel"></select>
+      <div class="sub" id="fsub" style="margin-top:6px"></div>
       <div class="row"><button id="play">Play</button><input type="range" id="slider" min="0" value="0"></div>
       <div id="ftime"></div>
     </div>
@@ -152,37 +154,42 @@ function legend(metric) {
     <div class="ticks">${b.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>`;
   for (const [k, title] of [["bed_source", "Bed level source"], ["domain", "Model domain"]])
     h += `<h2>${title}</h2>` + D.rasters[k].classes.map(c => `<div class="cls"><span class="sw" style="background:${c.color}"></span>${c.label}</div>`).join("");
-  if (D.field) { const f = D.field.legend;
+  if (FIELD) { const f = FIELD.legend;
     h += `<h2>Water level (m NAP), animation</h2><div class="bar" style="background:linear-gradient(to right,${f.stops.map((c, i) => c + " " + f.stop_pos[i] + "%").join(",")})"></div>
     <div class="ticks">${f.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>
-    <div class="note" style="margin-top:2px">Cells with less than ${D.field.dry_m * 100} cm of water are transparent (dry).</div>`; }
+    <div class="note" style="margin-top:2px">Cells with less than ${FIELD.dry_m * 100} cm of water are transparent (dry). The scale follows the selected animation.</div>`; }
   h += `<h2>Points</h2><div class="cls"><span class="sw" style="background:#f47230;border-radius:50%"></span>Boundary forcing points</div>`;
   document.getElementById("legend").innerHTML = h;
 }
+let FIELD = D.fields.length ? D.fields[0] : null;
 const sel = document.getElementById("run");
 for (const [id, r] of Object.entries(D.runs)) sel.add(new Option(r.label, id));
 sel.value = D.default_run || sel.value;
 sel.onchange = document.getElementById("metric").onchange = drawGauges;
 drawGauges();
-// Water level animation: one image per map output time; images are preloaded, then swapped.
+// Water level animations (tidal day, storms): one image per map output time, preloaded for the
+// selected animation and swapped on one overlay.
 const overlays = {};
-if (D.field) {
-  const F = D.field, fr = F.frames;
-  fr.forEach(f => { new Image().src = f.image; });
-  const wl = L.imageOverlay(fr[0].image, F.bounds, { opacity: 0.9, pane: "field" }).addTo(map);
-  overlays["Water level (animated)"] = wl;
+if (D.fields.length) {
   const slider = document.getElementById("slider"), btn = document.getElementById("play");
+  const fsel = document.getElementById("fsel");
+  D.fields.forEach((F, i) => fsel.add(new Option(`${F.label} (${F.frames[0].time.slice(0, 10)})`, i)));
+  const wl = L.imageOverlay(FIELD.frames[0].image, FIELD.bounds, { opacity: 0.9, pane: "field" }).addTo(map);
+  overlays["Water level (animated)"] = wl;
   document.getElementById("field").hidden = false;
-  document.getElementById("fsub").textContent = `${F.label} (${F.run_id}), every ` +
-    `${Math.round((Date.parse(fr[1].time) - Date.parse(fr[0].time)) / 60000)} min, tide only`;
-  slider.max = fr.length - 1;
-  const show = i => { slider.value = i; wl.setUrl(fr[i].image);
+  const show = i => { const fr = FIELD.frames; slider.value = i; wl.setUrl(fr[i].image);
     document.getElementById("ftime").textContent = fr[i].time + " UTC"; };
+  const pick = () => { FIELD = D.fields[+fsel.value]; const fr = FIELD.frames;
+    fr.forEach(f => { new Image().src = f.image; });
+    document.getElementById("fsub").textContent = `${FIELD.run_id}, every ` +
+      `${Math.round((Date.parse(fr[1].time) - Date.parse(fr[0].time)) / 60000)} min, ${FIELD.forcing}`;
+    slider.max = fr.length - 1; show(0); legend(document.getElementById("metric").value); };
   let timer = null;
   btn.onclick = () => { if (timer) { clearInterval(timer); timer = null; btn.textContent = "Play"; }
-    else { timer = setInterval(() => show((+slider.value + 1) % fr.length), 150); btn.textContent = "Pause"; } };
+    else { timer = setInterval(() => show((+slider.value + 1) % FIELD.frames.length), 150); btn.textContent = "Pause"; } };
   slider.oninput = () => show(+slider.value);
-  show(0);
+  fsel.onchange = pick;
+  pick();
 }
 L.control.layers({ "BRT-Achtergrondkaart grey (NL)": brtGrey,
   "BRT-Achtergrondkaart (NL)": brt, "OpenStreetMap (needs http)": osm, "No basemap": blank }, {

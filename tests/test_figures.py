@@ -79,3 +79,11 @@ def test_field_moments_high_low_flood_ebb():
     assert m["high_water"] == t[19] and m["low_water"] == t[56]
     # rate = change since the previous sample: steepest fall between samples 37 and 38
     assert m["peak_flood"] == t[1] and m["peak_ebb"] == t[38]
+
+
+def test_field_scales_keep_tides_and_fit_storms():
+    from zeeland.analysis.figures import field_norm, speed_norm
+
+    assert (field_norm(2.1).vmin, field_norm(2.1).vmax) == (-2.5, 2.5)  # tide: fixed
+    assert field_norm(4.42).vmax == 4.5  # storm peak, half metres up
+    assert speed_norm(0.9).vmax == 1.5 and speed_norm(1.7).vmax == 2.0

@@ -315,7 +315,8 @@ def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Pa
     selection = default_selection(run_ids)
     runs, model_series, obs_series = runs_data(run_ids)
     fruns = field_runs()
-    webmap.build(run_ids, out, fields=fruns)  # map.html: gauge skill, layers, animations
+    # map.html: gauge skill (default: the dashboard's selected run), layers, animations
+    webmap.build(run_ids, out, fields=fruns, default_run=selection[-1] if selection else None)
     data = {
         "version": open_master().attrs["version"],
         "built": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),

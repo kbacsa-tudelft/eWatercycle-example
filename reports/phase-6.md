@@ -1,8 +1,8 @@
 # Phase 6 report: figures, map and dashboard
 
 Date: 2026-12-03 · Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**.
-Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures cover the three Phase 5
-events (Ciara, Corrie, Pia); the storm animation is still open.
+Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures and animations cover
+the three Phase 5 events (Ciara, Corrie, Pia).
 
 ## What was done
 
@@ -50,11 +50,14 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
   - Provenance: per run, with "Copy as JSON", plus the decision log.
 
   `--single-file` writes a copy with everything inlined except the map. The whole folder
-  is 36 MB, against the spec limit of about 100 MB.
-- **Field run** (`campaigns/field_2021.yaml`, run locally with `--no-write`): 12 to 14 July
-  2021, Manning 0.030, tide only, map output every 10 minutes with velocity (`storevel = 1`).
-  It took 3.5 minutes. The eWaterCycle check passed (1.4 mm) and the run is not stored in the
-  master. Latest run: `run_20261203_001`.
+  is 64 MB, against the spec limit of about 100 MB (the four animations take most of it).
+- **Field runs** (run locally with `--no-write`, not stored in the master; map output every
+  10 minutes with velocity, `storevel = 1`; eWaterCycle check passed for all):
+  - `campaigns/field_2021.yaml`: 12–14 July 2021, tide only, Manning 0.030
+    (`run_20261203_001`, 3.5 min).
+  - `campaigns/field_storms_2020_2023.yaml`: the storm forcing of the Phase 5 storm runs, 2
+    days of spin-up + 2 days around each peak (`run_20261203_011`–`013`, 9–11 min each,
+    about 2.6 GB of map output each).
 - **Automatic rebuild:** `scripts/run_campaign.py` rebuilds the dashboard after storing runs,
   both at the end of a campaign and after `--store` (decision log).
 
@@ -66,8 +69,8 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 | Constituent comparison | Done (hatyan, nodal factors on, same times for model and observations). |
 | Skill table | Done (CSV and Markdown, plus a sortable table in the dashboard). |
 | Skill map | Done, on the model domain (matplotlib). No cartopy/contextily basemap: the domain outline is clearer and needs no tiles. |
-| Field maps | Done: water level and depth-averaged velocity at the four moments. |
-| Animation | One tidal day as a frame animation on the map (no MP4: decision log). Storm animation: not done yet; it needs a field run with map output every 10 min around a storm peak (e.g. Pia, 21 Dec 2023). |
+| Field maps | Done: water level and depth-averaged velocity at the four moments, for the tidal day and each storm (high water = the storm peak); the Fields page selects the field run. |
+| Animation | Frame animations on the map (no MP4: decision log), chosen in the map sidebar: one tidal day (13 Jul 2021) and two days around each storm peak (Ciara 9-10 Feb 2020, Corrie 31 Jan-1 Feb 2022, Pia 21-22 Dec 2023), every 10 min. Each has its own colour scale (storms up to +4 m NAP). |
 | Model setup figure | Done. The Oosterscheldekering is not drawn: it is not represented in the SFINCS grid. |
 
 ## Acceptance checks
@@ -99,8 +102,6 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 
 ## Open items
 
-- Storm animation: a field run of the storm forcing around a peak (about 30 min on the PC),
-  then add it to the map next to the tidal-day animation.
 - Check the dashboard in Chrome with the network off and the console open.
 - When D-Flow FM replaces SFINCS: rerun the field run and the campaigns. Figures and dashboard
   need no change, because they read only the master and the run folders.
