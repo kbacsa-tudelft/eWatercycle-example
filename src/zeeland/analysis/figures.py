@@ -10,7 +10,7 @@ Usage: python -m zeeland.analysis.figures --run <run_id>
        python -m zeeland.analysis.figures --fields runs/<run_id>
 --fields writes reports/figures/<run_id>/field_<moment>.png from a run folder with frequent map
   output (sfincs_map.nc): water level at high water, low water, peak flood and peak ebb at
-  Vlissingen. Velocity is not shown: the runs do not write it.
+  Vlissingen, with depth-averaged velocity when the run wrote it (storevel = 1).
 
 Model water levels come from /runs/<run_id>, observations from /stations; the spin-up
 (provenance attribute `spinup_days`, else the SFINCS config value) is left out everywhere.
@@ -344,6 +344,54 @@ def peak_window(run: Run, days: float = 3.0) -> tuple:
     return max(t - half, run.model.index[0]), min(t + half, run.model.index[-1])
 
 
+def _span(t0, t1) -> str:
+    return f"{pd.Timestamp(t0):%Y-%m-%d %H:%M} to {pd.Timestamp(t1):%Y-%m-%d %H:%M} UTC"
+
+
+def run_sources(run: Run) -> str:
+    a = run.attrs
+    return (
+        f"Model: {a.get('model', 'SFINCS')}, {a.get('roughness', 'roughness n/a')}, run through "
+        f"eWaterCycle ({a.get('plugin', 'plugin n/a')}, image {a.get('model_image', 'n/a')}); "
+        "sea boundary as recorded in the run provenance (`boundary`). Observations: "
+        "Rijkswaterstaat water level gauges, 10-min, m NAP, master dataset "
+        f"v{a.get('master_version', '?')} /stations (data/raw/rws_gauges/SOURCE.md)."
+    )
+
+
+def write_captions(run: Run, out: Path, springneap: tuple, peak: tuple) -> None:
+    """captions.md: per figure file its content, run id, period and data sources (spec 9)."""
+    head = f"Run {run.label()}, analysis period {_span(run.model.index[0], run.model.index[-1])}"
+    head += " (spin-up excluded)."
+    entries = []
+    for s in run.model.columns:
+        name = run.station_name[s]
+        entries += [
+            (f"timeseries_{s}_springneap.png/.svg", f"Observed and modelled water level at "
+             f"{name}, one spring-neap cycle: {_span(*springneap)}."),
+            (f"timeseries_{s}_peak.png/.svg", f"Observed and modelled water level at {name}, "
+             f"3 days around the highest observed level at Vlissingen: {_span(*peak)}."),
+        ]  # fmt: skip
+    if run.long_enough_for_constituents:
+        entries.append(("constituents.png", "M2, S2 and M4 amplitude and phase per gauge, "
+                        "observed vs modelled: hatyan analysis of both series on the same times "
+                        "with nodal factors (Greenwich phase lag, UTC)."))  # fmt: skip
+        what = "M2 amplitude error (model minus observed, cm) and phase error"
+    else:
+        what = "water level RMSE (m)"
+    entries += [
+        ("skill.csv, skill.md", "Per gauge: RMSE, bias, correlation, amplitude ratio, lag and, "
+         "for runs of at least a spring-neap cycle, M2/S2/M4 errors (model minus observed)."),
+        ("skill_map.png", f"Gauges on the model domain, coloured by {what}."),
+        ("setup.png", "Model domain (200 m grid) with bed level (vaklodingen, AHN and EMODnet, "
+         "m NAP), open boundary cells, master /boundary forcing points (FES2014 tide, GTSM mean "
+         "level) and the validation gauges. Not run-specific."),
+    ]  # fmt: skip
+    text = f"# Figure captions: {run.run_id}\n\n{head}\n\n{run_sources(run)}\n\n"
+    text += "".join(f"- **{f}**: {c}\n" for f, c in entries)
+    (out / "captions.md").write_text(text)
+
+
 def make_all(run_id: str, out_root: Path = OUT) -> Path:
     style()
     run = Run(run_id)
@@ -352,17 +400,24 @@ def make_all(run_id: str, out_root: Path = OUT) -> Path:
     table = skill(run)
     write_skill_table(table, run, out)
     springneap = (run.model.index[0], min(run.model.index[0] + SPRING_NEAP, run.model.index[-1]))
+    peak = peak_window(run)
     for s in run.model.columns:
         timeseries(run, s, springneap, "springneap", out)
-        timeseries(run, s, peak_window(run), "peak", out)
+        timeseries(run, s, peak, "peak", out)
     if run.long_enough_for_constituents:
         constituents(table, run, out)
     skill_map(table, run, out)
     setup(run, out)
+    write_captions(run, out, springneap, peak)
     return out
 
 
 FIELD_NORM = mpl.colors.Normalize(vmin=-2.5, vmax=2.5)  # same scale as the map animation
+SPEED_CMAP = mpl.colors.LinearSegmentedColormap.from_list(
+    "speed", ["#f2f7fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
+)  # sequential blue (palette reference)
+SPEED_NORM = mpl.colors.Normalize(vmin=0.0, vmax=1.5)
+QUIVER_STEP = 12  # cells between velocity arrows (2.4 km on the 200 m grid)
 FIELD_MOMENTS = {
     "high_water": "High water",
     "low_water": "Low water",
@@ -383,7 +438,8 @@ def field_moments(level: pd.Series) -> dict:
 
 
 def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict:
-    """Water level on the grid at the four moments at Vlissingen, after the spin-up."""
+    """Water level (and velocity, when the run wrote it) on the grid at the four moments at
+    Vlissingen, after the spin-up."""
     style()
     run_dir = Path(run_dir)
     import json
@@ -403,28 +459,69 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
         written = {}
         for key, t in field_moments(level).items():
             frame = m.sel(time=t)
-            zs = np.where(frame["h"].values < dry_m, np.nan, frame["zs"].values)
-            fig, ax = plt.subplots(figsize=(8, 6.8))
-            _domain_background(ax)
-            im = ax.imshow(
+            dry = frame["h"].values < dry_m
+            vel = "u" in frame and "v" in frame  # only runs with storevel = 1
+            fig, axes = plt.subplots(1, 2 if vel else 1, figsize=(15, 6.4) if vel else (8, 6.8))
+            axes = np.atleast_1d(axes)
+            x, y = float(st["x_rd"][i]), float(st["y_rd"][i])
+            for ax in axes:
+                _domain_background(ax)
+                ax.scatter([x], [y], s=50, color=SURFACE, edgecolors=INK, zorder=4)
+                ax.annotate("Vlissingen", (x, y), xytext=(6, 4), textcoords="offset points",
+                            fontsize=7, color=INK)  # fmt: skip
+            zs = np.where(dry, np.nan, frame["zs"].values)
+            im = axes[0].imshow(
                 zs, origin="lower", extent=extent, cmap="viridis", norm=FIELD_NORM,
                 interpolation="nearest",
             )  # fmt: skip
-            x, y = float(st["x_rd"][i]), float(st["y_rd"][i])
-            ax.scatter([x], [y], s=50, color=SURFACE, edgecolors=INK, zorder=3)
-            ax.annotate("Vlissingen", (x, y), xytext=(6, 4), textcoords="offset points",
-                        fontsize=7, color=INK)  # fmt: skip
-            fig.colorbar(im, ax=ax, shrink=0.6, label="Water level (m NAP)")
-            ax.set_title(
+            fig.colorbar(im, ax=axes[0], shrink=0.6, label="Water level (m NAP)")
+            axes[0].set_title("Water level")
+            if vel:
+                u = np.where(dry, np.nan, frame["u"].values)
+                v = np.where(dry, np.nan, frame["v"].values)
+                im = axes[1].imshow(
+                    np.hypot(u, v), origin="lower", extent=extent, cmap=SPEED_CMAP,
+                    norm=SPEED_NORM, interpolation="nearest",
+                )  # fmt: skip
+                fig.colorbar(im, ax=axes[1], shrink=0.6, label="Depth-averaged speed (m/s)")
+                k = QUIVER_STEP  # arrows every k cells, direction only (unit length)
+                xc = (cx[:-1, :-1] + cx[1:, 1:]) / 2
+                yc = (cy[:-1, :-1] + cy[1:, 1:]) / 2
+                us, vs = u[::k, ::k], v[::k, ::k]
+                sp = np.hypot(us, vs)
+                keep = sp > 0.05  # also drops dry (NaN) cells
+                us, vs, sp = us[keep], vs[keep], sp[keep]
+                axes[1].quiver(
+                    xc[::k, ::k][keep], yc[::k, ::k][keep], us / sp, vs / sp,
+                    color=INK, scale=45, width=0.0018, headwidth=4, zorder=3,
+                )  # fmt: skip
+                axes[1].set_title(f"Depth-averaged velocity (arrows: direction, every "
+                                  f"{k * 0.2:.1f} km, speed > 0.05 m/s)")  # fmt: skip
+            fig.suptitle(
                 f"{FIELD_MOMENTS[key]} at Vlissingen, {pd.Timestamp(t):%Y-%m-%d %H:%M} UTC: "
-                f"{run_dir.name} {prov.get('label', '')}\nwater level, cells with less than "
-                f"{dry_m * 100:.0f} cm of water left out (light blue = dry model cells)"
-            )
+                f"{run_dir.name} {prov.get('label', '')}. Cells with less than "
+                f"{dry_m * 100:.0f} cm of water left out (light blue = dry model cells)",
+                x=0.01, ha="left", fontsize=10,
+            )  # fmt: skip
             name = f"field_{key}.png"
             fig.savefig(out / name)
             plt.close(fig)
             written[key] = {"time": f"{pd.Timestamp(t):%Y-%m-%d %H:%M}", "file": name}
     (out / "fields.json").write_text(json.dumps(written, indent=1) + "\n")
+    vel_text = " and depth-averaged velocity (speed in m/s, arrows for direction)" if vel else ""
+    (out / "captions.md").write_text(
+        f"# Figure captions: {run_dir.name}\n\nRun {run_dir.name} {prov.get('label', '')}, "
+        f"model {prov.get('model', 'SFINCS')}, {prov.get('roughness', '')}, sea boundary: "
+        f"{prov.get('boundary', 'n/a')}. Fields from the SFINCS map output "
+        "(model/sfincs_map.nc in the run folder; not stored in the master), after the "
+        f"{prov['spinup_days']}-day spin-up. Moments from the run's water level at Vlissingen. "
+        f"Cells with less than {dry_m * 100:.0f} cm of water are left out.\n\n"
+        + "".join(
+            f"- **{v['file']}**: water level (m NAP){vel_text} at "
+            f"{FIELD_MOMENTS[k].lower()}, {v['time']} UTC.\n"
+            for k, v in written.items()
+        )
+    )
     return written
 
 
@@ -559,6 +656,18 @@ def make_comparison(
     out.mkdir(parents=True, exist_ok=True)
     write_comparison(df, out)
     m2_error_plot(df, out)
+    runs_text = "".join(
+        f"- {lab}: run {r.label()}, {_span(r.model.index[0], r.model.index[-1])} "
+        f"(spin-up excluded). {run_sources(r)}\n"
+        for r, lab in zip(runs, labels, strict=True)
+    )
+    (out / "captions.md").write_text(
+        f"# Figure captions: {out.name}\n\n{runs_text}\n"
+        "- **m2_errors.png/.svg**: M2 amplitude error (cm) and phase error (deg) per gauge, "
+        "model minus observed, per run; grey band = spec section 8 target.\n"
+        "- **comparison.csv, comparison.md**: per gauge and run: RMSE, bias, M2 and S2 errors "
+        "and the target checks.\n"
+    )
     return out
 
 

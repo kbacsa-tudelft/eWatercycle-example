@@ -64,3 +64,18 @@ def test_comparison_flags_targets(tmp_path):
     assert "cal vs val" in md and "-15 ✗" in md
     assert (tmp_path / "m2_errors.svg").exists()
     assert fg._signed(-0.4) == "0" and fg._signed(-3.6) == "-4" and fg._signed(2) == "+2"
+
+
+def test_field_moments_high_low_flood_ebb():
+    import numpy as np
+    import pandas as pd
+
+    from zeeland.analysis.figures import field_moments
+
+    t = pd.date_range("2021-07-13", periods=75, freq="10min")
+    # M2-like sine: high water at a quarter period, steepest rise at the start
+    level = pd.Series(np.sin(2 * np.pi * np.arange(75) / 74.5), index=t)
+    m = field_moments(level)
+    assert m["high_water"] == t[19] and m["low_water"] == t[56]
+    # rate = change since the previous sample: steepest fall between samples 37 and 38
+    assert m["peak_flood"] == t[1] and m["peak_ebb"] == t[38]

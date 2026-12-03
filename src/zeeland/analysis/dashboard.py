@@ -1,11 +1,12 @@
 """Static HTML dashboard of every run in the master dataset (spec section 9).
 
-Usage: python -m zeeland.analysis.dashboard [--single-file]
+Usage: python -m zeeland.analysis.dashboard [--single-file] [--regenerate]
 
 Writes reports/dashboard/index.html with dashboard_data.js (all numbers, precomputed here; the
 browser only displays), the Leaflet map (map.html, see webmap.py) and a vendored copy of
 plotly.js (basic bundle 2.35.2, MIT), so it opens from disk without a server or network.
-Figures are reused from reports/figures/<run_id>/ and made there first when missing.
+Figures are reused from reports/figures/<run_id>/ and made there first when missing;
+--regenerate remakes all of them first (every run, every comparison, the field maps).
 --single-file also writes dashboard_single.html with scripts, data and figures inlined, for
 sharing; the Leaflet map stays a separate page.
 
@@ -36,6 +37,7 @@ from zeeland.analysis.figures import (
     Run,
     field_maps,
     make_all,
+    make_comparison,
 )
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import open_master
@@ -243,9 +245,24 @@ def _inline_images(obj, base: Path):
     return obj
 
 
-def build(out: Path = OUT, single_file: bool = False) -> Path:
+def regenerate(run_ids: list[str]) -> None:
+    """Remake every figure from the master and the run folders (spec section 9 acceptance)."""
+    for run_id in run_ids:
+        make_all(run_id)
+    for d in sorted(FIG.glob("compare_*")):
+        ids = d.name.removeprefix("compare_").split("_vs_")
+        if all(i in run_ids for i in ids):
+            labels = pd.read_csv(d / "comparison.csv")["run"].drop_duplicates().tolist()
+            make_comparison(ids, labels if len(labels) == len(ids) else None)
+    if frun := field_run():
+        field_maps(frun)
+
+
+def build(out: Path = OUT, single_file: bool = False, regen: bool = False) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     run_ids = sorted(open_master()["runs"].children)
+    if regen:
+        regenerate(run_ids)
     selection = default_selection(run_ids)
     runs, model_series, obs_series = runs_data(run_ids)
     frun = field_run()
@@ -298,8 +315,9 @@ def build(out: Path = OUT, single_file: bool = False) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--single-file", action="store_true", help="also write a one-file copy")
+    parser.add_argument("--regenerate", action="store_true", help="remake every figure first")
     args = parser.parse_args()
-    print(f"wrote {build(single_file=args.single_file)}")
+    print(f"wrote {build(single_file=args.single_file, regen=args.regenerate)}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Water level field for the map animation (Phase 6), not for skill: one spring tide of the
+# Water level and velocity fields for the map animation and field maps (Phase 6), not for skill: one spring tide of the
 # validation period (Vlissingen springs 13-15 Jul 2021) with map output every 10 minutes.
 # Calibrated Manning 0.030, tide-only boundary, 1-day spin-up. Runs locally with --no-write.
 name: field_2021
@@ -8,6 +8,6 @@ defaults:
   end: "2021-07-14"
   boundary: tide
   spinup_days: 1
-  parameters: {dtmapout: 600}
+  parameters: {dtmapout: 600, storevel: 1}  # storevel: depth-averaged velocity in the map
 runs:
   - {label: n0.030 field, parameters: {manning: 0.030}}
