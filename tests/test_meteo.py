@@ -89,6 +89,8 @@ def test_gtsm_surge_recovers_residual():
     tide = 1.5 * np.cos(np.radians(28.984104 * h - 40)) + 0.4 * np.cos(np.radians(30.0 * h - 90))
     bump = 0.5 * np.exp(-(((t - pd.Timestamp("2023-12-21 12:00")) / pd.Timedelta("6h")) ** 2))
     wl = 0.05 + tide + np.asarray(bump)
+    gap = t.get_loc(pd.Timestamp("2023-12-21 12:00"))
+    wl[gap : gap + 3] = np.nan  # 30-min gap at the surge peak: filled from the residual
     b = xr.Dataset(
         {"water_level": (("bnd_point", "time"), wl[None, :])},
         coords={"time": t, "bnd_point": [0]},

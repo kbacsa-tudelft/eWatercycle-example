@@ -58,7 +58,8 @@ def gtsm_surge(boundary: xr.Dataset, start, end) -> xr.DataArray:
 
     GTSM's own tide comes from a hatyan analysis (constituent list "year", nodal factors) of
     hourly GTSM values over the calendar year of `start`; the residual is the 10-min total
-    minus that prediction. The prediction includes the year's mean (A0), so the residual has
+    minus that prediction; gaps up to 1 h are filled linearly. The prediction includes the
+    year's mean (A0), so the residual has
     zero mean over that year: surge only, no mean-level anomaly. `boundary` is the full master
     /boundary group (it needs the whole year).
     """
@@ -72,8 +73,11 @@ def gtsm_surge(boundary: xr.Dataset, start, end) -> xr.DataArray:
         ts = pd.DataFrame({"values": hourly.to_numpy()}, index=hourly.index.tz_localize("UTC"))
         comp = hatyan.analysis(ts, "year", **SETTINGS)
         tide = hatyan.prediction(comp, times=times.tz_localize("UTC"))["values"].to_numpy()
-        total = series.reindex(times).to_numpy()
-        out[:, p] = total - tide
+        residual = pd.Series(series.reindex(times).to_numpy() - tide, index=times)
+        # GTSM has isolated missing 10-min values (up to 5 in a row in the storm windows);
+        # the residual varies slowly, so gaps up to 1 h are filled linearly. Longer gaps stay
+        # NaN and write_case refuses the window.
+        out[:, p] = residual.interpolate("time", limit=6).bfill(limit=6).to_numpy()
     return xr.DataArray(
         out,
         dims=("time", "bnd_point"),
