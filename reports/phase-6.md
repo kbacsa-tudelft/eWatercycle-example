@@ -82,15 +82,14 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
   boundary for every run. The text was hard-coded in Phase 4. All campaign runs since then
   were tide-only (FES2014 plus GTSM mean level). Fixed for new runs: `write_case` writes
   `boundary.txt` into the case and provenance reads it. The 11 campaign runs already stored in
-  the master (`run_20261201_004/005/015–018`, `run_20261202_001–005`) still carry the wrong
-  text. Correcting them is the owner's decision.
+  the master (`run_20261201_004/005/015–018`, `run_20261202_001–005`) were corrected on the
+  owner's request with `scripts/fix_run_boundary.py`: attributes only, a dated note per run,
+  a line in the master history, and the /stations checksum unchanged.
 
 ## Open items
 
 - Storm window time series and storm animation: they need the Phase 5 storm runs (events to
   be chosen by the owner; ERA5 forcing still has to be connected to SFINCS).
 - Check the dashboard in Chrome with the network off and the console open.
-- Owner decision: correct the boundary text of the stored runs in the master, or leave it and
-  rely on this report and the decision log.
 - When D-Flow FM replaces SFINCS: rerun the field run and the campaigns. Figures and dashboard
   need no change, because they read only the master and the run folders.

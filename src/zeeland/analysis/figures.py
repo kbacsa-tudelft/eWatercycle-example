@@ -353,7 +353,7 @@ def run_sources(run: Run) -> str:
     return (
         f"Model: {a.get('model', 'SFINCS')}, {a.get('roughness', 'roughness n/a')}, run through "
         f"eWaterCycle ({a.get('plugin', 'plugin n/a')}, image {a.get('model_image', 'n/a')}); "
-        "sea boundary as recorded in the run provenance (`boundary`). Observations: "
+        f"sea boundary: {a.get('boundary', 'n/a')}. Observations: "
         "Rijkswaterstaat water level gauges, 10-min, m NAP, master dataset "
         f"v{a.get('master_version', '?')} /stations (data/raw/rws_gauges/SOURCE.md)."
     )
