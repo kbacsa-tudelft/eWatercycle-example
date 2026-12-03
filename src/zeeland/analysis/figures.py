@@ -9,6 +9,7 @@ Usage: python -m zeeland.analysis.figures --run <run_id>
   comparison.csv, comparison.md (e.g. calibration vs validation, against the spec targets)
        python -m zeeland.analysis.figures --fields runs/<run_id>
        python -m zeeland.analysis.figures --storm <event>   (storm run + twin, surge)
+       python -m zeeland.analysis.figures --gif runs/<run_id>   (light GIF of a field run)
 --fields writes reports/figures/<run_id>/field_<moment>.png from a run folder with frequent map
   output (sfincs_map.nc): water level at high water, low water, peak flood and peak ebb at
   Vlissingen, with depth-averaged velocity when the run wrote it (storevel = 1).
@@ -542,6 +543,109 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
     return written
 
 
+def field_gif(
+    run_dir: Path, out_root: Path = OUT, every: int = 3, width_px: int = 720, colors: int = 256,
+    dry_m: float = 0.05, frame_ms: int = 120,
+) -> Path:  # fmt: skip
+    """Light animated GIF of the water level of a field run, for sharing outside the dashboard.
+
+    Every `every`-th map frame after the spin-up, `width_px` wide, one shared palette of
+    `colors` colours (small file, no flicker). Each frame: water level on the grid (dry cells
+    show the domain background) and the Vlissingen water level, model and observed, with a
+    cursor at the frame time.
+    """
+    import io
+    import json
+
+    from PIL import Image
+
+    from zeeland.master.io import validation_stations
+
+    style()
+    run_dir = Path(run_dir)
+    prov = json.loads((run_dir / "provenance.json").read_text())
+    out = out_root / run_dir.name
+    out.mkdir(parents=True, exist_ok=True)
+    st = xr.open_dataset(run_dir / "stations.nc")
+    i = list(map(str, st["station_id"].values)).index("vlissingen")
+    model = st["water_level"].isel(station=i).to_series()
+    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as m:
+        t0 = m["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
+        m = m.sel(time=slice(t0, None)).isel(time=slice(None, None, every))
+        cx, cy = m["corner_x"].values, m["corner_y"].values
+        extent = (cx.min(), cx.max(), cy.min(), cy.max())
+        wet = m["h"] >= dry_m
+        norm = field_norm(float(m["zs"].where(wet).max()))
+        times = pd.DatetimeIndex(m["time"].values)
+        model = model[times[0] : times[-1]]
+        obs_all = validation_stations()
+        oi = list(map(str, obs_all["station_id"].values)).index("vlissingen")
+        obs = obs_all["water_level"].isel(station=oi).sel(time=slice(times[0], times[-1]))
+        obs = obs.to_series()
+        dpi = 100
+        fig = plt.figure(figsize=(width_px / dpi, width_px / dpi * 0.78), dpi=dpi)
+        ax = fig.add_axes([0.0, 0.27, 0.84, 0.66])
+        cax = fig.add_axes([0.86, 0.33, 0.025, 0.54])
+        ts = fig.add_axes([0.09, 0.055, 0.88, 0.16])
+        _domain_background(ax)
+        im = ax.imshow(np.full(m["zs"].shape[1:], np.nan), origin="lower", extent=extent,
+                       cmap="viridis", norm=norm, interpolation="nearest")  # fmt: skip
+        with xr.open_dataset(DOMAIN) as d:  # crop to the active cells
+            act = d["active"].values.astype(bool)
+            ys = d["y"].values[act.any(axis=1)]
+            xs = d["x"].values[act.any(axis=0)]
+        ax.set_xlim(xs.min() - 1000, xs.max() + 1000)
+        ax.set_ylim(ys.min() - 1000, ys.max() + 1000)
+        ax.set_axis_off()
+        x, y = float(st["x_rd"][i]), float(st["y_rd"][i])
+        ax.scatter([x], [y], s=30, color=SURFACE, edgecolors=INK, zorder=3)
+        ax.annotate("Vlissingen", (x, y), xytext=(5, 3), textcoords="offset points",
+                    fontsize=7, color=INK)  # fmt: skip
+        fig.colorbar(im, cax=cax, label="Water level (m NAP)")
+        title = fig.suptitle("", x=0.02, ha="left", fontsize=10)
+        ts.plot(obs.index, obs, color=OBSERVED, lw=0.9, label="Observed")
+        ts.plot(model.index, model, color=SERIES[0], lw=1.1, label="Model")
+        ts.set_ylabel("m NAP", fontsize=7)
+        ts.tick_params(labelsize=7)
+        ts.legend(loc="upper left", ncols=2, fontsize=7)
+        ts.set_title("Vlissingen", fontsize=8)
+        ts.margins(x=0)
+        cursor = ts.axvline(times[0], color=SERIES[1], lw=1.2)
+        name = prov.get("event") or prov.get("label", run_dir.name)
+        frames = []
+        for k, t in enumerate(times):
+            zs = m["zs"].isel(time=k).values
+            im.set_data(np.where(wet.isel(time=k).values, zs, np.nan))
+            cursor.set_xdata([t, t])
+            title.set_text(f"{name}: modelled water level, {t:%Y-%m-%d %H:%M} UTC "
+                           f"({prov.get('label', '')}, {run_dir.name})")  # fmt: skip
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", dpi=dpi, bbox_inches=None)
+            frames.append(Image.open(buf).convert("RGB"))
+        plt.close(fig)
+    # one palette from a sample of frames: smaller file, no colour flicker between frames
+    sample = frames[:: max(1, len(frames) // 8)]
+    strip = Image.new("RGB", (frames[0].width, frames[0].height * len(sample)))
+    for j, f in enumerate(sample):
+        strip.paste(f, (0, j * f.height))
+    palette = strip.quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
+    gif = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
+    path = out / f"{name}_water_level.gif"
+    gif[0].save(path, save_all=True, append_images=gif[1:], duration=frame_ms, loop=0,
+                optimize=True)  # fmt: skip
+    caption = (
+        f"- **{path.name}**: animated water level (m NAP) on the model grid every "
+        f"{every * 10} min, {times[0]:%Y-%m-%d %H:%M} to {times[-1]:%Y-%m-%d %H:%M} UTC, with "
+        "the Vlissingen water level (model and observed, cursor at the frame time); "
+        f"{colors}-colour GIF, {frame_ms} ms per frame.\n"
+    )
+    cap = out / "captions.md"
+    lines = [ln for ln in (cap.read_text().splitlines(keepends=True) if cap.exists() else [])
+             if not ln.startswith(f"- **{path.name}**")]  # fmt: skip
+    cap.write_text("".join(lines or [f"# Figure captions: {run_dir.name}\n\n"]) + caption)
+    return path
+
+
 def storm_figures(event: str, out_root: Path = OUT) -> Path:
     """Per gauge: water level (observed, storm run, tide-only twin) and surge (observed vs
     storm minus twin) over the event window after the spin-up."""
@@ -757,10 +861,13 @@ def main() -> None:
     group.add_argument("--compare", nargs="+", metavar="RUN_ID")
     group.add_argument("--fields", type=Path, metavar="RUN_DIR")
     group.add_argument("--storm", metavar="EVENT", help="e.g. pia_2023 (event in the master)")
+    group.add_argument("--gif", type=Path, metavar="RUN_DIR", help="light GIF of a field run")
     parser.add_argument("--labels", nargs="+", help="names for --compare runs, same order")
     args = parser.parse_args()
     if args.compare:
         print(f"wrote {make_comparison(args.compare, args.labels)}")
+    elif args.gif:
+        print(f"wrote {field_gif(args.gif)}")
     elif args.storm:
         print(f"wrote {storm_figures(args.storm)}")
     elif args.fields:
