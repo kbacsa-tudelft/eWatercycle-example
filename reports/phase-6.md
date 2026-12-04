@@ -70,7 +70,7 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 | Skill table | Done (CSV and Markdown, plus a sortable table in the dashboard). |
 | Skill map | Done, on the model domain (matplotlib). No cartopy/contextily basemap: the domain outline is clearer and needs no tiles. |
 | Field maps | Done: water level and depth-averaged velocity at the four moments, for the tidal day and each storm (high water = the storm peak); the Fields page selects the field run. |
-| Animation | Frame animations on the map (no MP4: decision log), chosen in the map sidebar: one tidal day (13 Jul 2021) and two days around each storm peak (Ciara 9-10 Feb 2020, Corrie 31 Jan-1 Feb 2022, Pia 21-22 Dec 2023), every 10 min. Each has its own colour scale (storms up to +4 m NAP). For sharing: `figures --gif runs/<run_id>` writes a light GIF (Pia: 96 frames every 30 min, 704 × 558 px, 0.86 MB). |
+| Animation | Frame animations on the map (no MP4: decision log), chosen in the map sidebar: one tidal day (13 Jul 2021) and two days around each storm peak (Ciara 9-10 Feb 2020, Corrie 31 Jan-1 Feb 2022, Pia 21-22 Dec 2023), every 10 min. Each has its own colour scale (storms up to +4 m NAP). For sharing: `figures --gif runs/<run_id>` writes a light GIF per storm (96 frames every 30 min, 704 × 558 px, about 1 MB each: Ciara 1.09 MB, Corrie 1.00 MB, Pia 0.87 MB). |
 | Model setup figure | Done. The Oosterscheldekering is not drawn: it is not represented in the SFINCS grid. |
 
 ## Acceptance checks

@@ -625,9 +625,12 @@ def field_gif(
         plt.close(fig)
     # one palette from a sample of frames: smaller file, no colour flicker between frames
     sample = frames[:: max(1, len(frames) // 8)]
-    strip = Image.new("RGB", (frames[0].width, frames[0].height * len(sample)))
+    strip = Image.new("RGB", (frames[0].width, frames[0].height * (len(sample) + 1)))
     for j, f in enumerate(sample):
         strip.paste(f, (0, j * f.height))
+    # a block of the cursor colour, so the palette keeps it exactly (thin lines can lose it)
+    cursor_rgb = tuple(int(255 * c) for c in plt.matplotlib.colors.to_rgb(SERIES[1]))
+    strip.paste(cursor_rgb, (0, len(sample) * frames[0].height, frames[0].width, strip.height))
     palette = strip.quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
     gif = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
     path = out / f"{name}_water_level.gif"
