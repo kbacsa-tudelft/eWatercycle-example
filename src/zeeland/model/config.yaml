@@ -35,6 +35,7 @@ sfincs:
   # "tide_surge" = the same + GTSM non-tidal residual (storm runs); "total" = GTSM total water
   # level (Phase 4 Stage A only).
   boundary: tide
+  tide_model: fes2014  # boundary tide: fes2014 (master /boundary) or fes2022 (trial, cached)
   meteo: false      # ERA5 wind and pressure from master /meteo (storm runs)
   discharge: false  # Scheldt discharge (Schelle) as a point source (storm runs)
   obs_max_bed: -3.0  # m NAP: observation points go to the nearest active cell deeper than this

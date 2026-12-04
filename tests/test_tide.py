@@ -29,3 +29,24 @@ def test_tide_only_levels_amplitude_and_mean():
     half_range = (wl.max("time") - wl.min("time")).values / 2
     # M2 amplitude times its nodal factor (about 0.96-1.04)
     assert np.allclose(half_range, [1.0, 0.5], rtol=0.05)
+
+
+def test_boundary_constituents_uses_master_for_its_own_model():
+    import xarray as xr
+
+    from zeeland.model.tide import boundary_constituents
+
+    b = xr.Dataset(
+        {
+            "tide_amplitude": (
+                ("bnd_point", "constituent"),
+                [[1.0]],
+                {"long_name": "FES2014 tidal elevation amplitude"},
+            ),
+            "tide_phase": (("bnd_point", "constituent"), [[30.0]]),
+        },
+        coords={"constituent": ["M2"], "bnd_point": [0], "lon": ("bnd_point", [3.0]),
+                "lat": ("bnd_point", [51.5])},
+    )  # fmt: skip
+    out = boundary_constituents("fes2014", b)
+    assert out["tide_amplitude"].item() == 1.0 and out["tide_phase"].item() == 30.0

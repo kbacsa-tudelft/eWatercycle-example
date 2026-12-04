@@ -27,3 +27,13 @@ def test_phase_error_wraps_and_cost_is_zero_for_identical_series():
     e = constituent_errors(_series(1.0, 5.0), obs)
     assert abs(e["M2"]["phase_err_deg"] - 10.0) < 0.5
     assert m2_cost({"a": constituent_errors(obs, obs)}) < 1e-6
+
+
+def test_const_list_follows_window_length():
+    import pytest
+
+    from zeeland.analysis.harmonics import const_list_for
+
+    assert [const_list_for(d) for d in (400, 61, 20)] == ["year", "month", "springneap"]
+    with pytest.raises(ValueError, match="too short"):
+        const_list_for(7)
