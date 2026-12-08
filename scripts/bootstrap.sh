@@ -30,6 +30,14 @@ else
   echo "NOTE: no DVC remote configured; skipping 'dvc pull'."
 fi
 
+# 3b. D-Flow FM image, pinned by digest (built by scripts/build_dflowfm_image.sh). The GHCR
+# package is private: log in first with `docker login ghcr.io` (token with read:packages).
+DFLOWFM_IMAGE="$(cat environment/dflowfm.image)"
+if ! docker pull "$DFLOWFM_IMAGE"; then
+  echo "NOTE: could not pull $DFLOWFM_IMAGE (not logged in to ghcr.io?)." >&2
+  echo "      Log in, or build it locally with scripts/build_dflowfm_image.sh." >&2
+fi
+
 # 4. eWaterCycle configuration (Docker engine, project-local data dirs)
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ewatercycle"
 mkdir -p "$CFG_DIR"
