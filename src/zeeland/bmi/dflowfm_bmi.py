@@ -117,7 +117,7 @@ class DflowfmBmi(Bmi):
         lib = self._lib or _load_library()
         buf = ctypes.create_string_buffer(MAXSTRLEN)
         lib.get_version_string(buf)
-        return f"D-Flow FM {buf.value.decode().strip()}"
+        return buf.value.decode().strip()  # e.g. "Deltares, D-Flow FM1.2.184.Unknown"
 
     def get_input_item_count(self) -> int:
         return len(INPUT_VARS)

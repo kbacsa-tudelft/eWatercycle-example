@@ -50,7 +50,7 @@ class FakeLib:
         self._time(ref, 600.0)
 
     def get_version_string(self, buf):
-        buf.value = b"2027.01 (fake)"
+        buf.value = b"Deltares, D-Flow FM 2027.01 (fake)"
 
     def get_var_type(self, name, buf):
         buf.value = b"double"
@@ -97,7 +97,7 @@ def test_initialize_runs_in_mdu_folder(model, tmp_path):
     m, fake = model
     assert fake.config == "box.mdu"
     assert dflowfm_bmi.os.getcwd() == str(tmp_path / "case")
-    assert m.get_component_name() == "D-Flow FM 2027.01 (fake)"
+    assert m.get_component_name() == "Deltares, D-Flow FM 2027.01 (fake)"
 
 
 def test_time_and_update_until(model):

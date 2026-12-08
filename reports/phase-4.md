@@ -109,7 +109,26 @@ Fixed in `Dockerfile.dflowfm`: a `bundle` stage on the third-party-libs image ru
 /delft3d and copies every library that resolves under /opt or /usr/local into /delft3d/lib.
 The stage was tested with stand-in images on the PC.
 
-To do: rerun the build on the VM; run `dflowfm_box.py check`; owner pushes to GHCR; pin the digest
+Third VM build (2026-12-08): passed. The bundle stage copied the Intel runtime, and the
+checks found no missing libraries.
+
+**Smoke test passed** (`scripts/dflowfm_box.py check localhost/dflowfm-grpc4bmi:DIMRset_2027.01`,
+VM, 2026-12-08):
+- Standalone `dflowfm` ran the 2-day box case in 1.2 s (2,915 time steps, average 59 s, OpenMP
+  with 4 threads). Initialisation was clean: 120 cells, 6 open boundary cells, 3 observation
+  points.
+- BMI against standalone: max |difference| = **0.000 m** over 288 his times at 3 points. That is
+  the spec's 1e-6 m (Stage C), from the same binary in the same image.
+- `zbndz` has 6 values (one per boundary cell); set to 1.0 and read back: OK. Whether a set
+  value survives the model's own boundary update is still the Stage B test.
+- No container left after `finalize()`.
+- Notes:
+  - The library reports its version as `1.2.184.Unknown` (no version info in a build from a
+    shallow clone). Provenance must take the tag and commit from the image labels instead.
+  - HYDROLIB-core 1.6.1 writes some keywords that D-Flow FM 2027.01 calls deprecated or
+    unknown (warnings only).
+
+To do: owner pushes to GHCR; pin the digest
 in `bootstrap.sh`; then Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 
 ## Open items
