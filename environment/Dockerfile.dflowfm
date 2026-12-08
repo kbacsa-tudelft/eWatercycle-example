@@ -1,0 +1,46 @@
+# D-Flow FM + grpc4bmi server (spec Phase 4, Stage C). Build with scripts/build_dflowfm_image.sh.
+#
+# ENGINE_IMAGE is the Delft3D image built from Deltares/Delft3D source with Deltares' own
+# doc/delft3d.Dockerfile (Intel oneAPI ifx, AlmaLinux 8). It holds the standalone `dflowfm`
+# and `libdflowfm.so` of one build in /delft3d, with their libraries bundled. Both stay in
+# this image, so standalone runs and BMI runs use the same binary.
+#
+#   docker run --rm --entrypoint dflowfm <image> --version        # standalone
+#   started by eWaterCycle/grpc4bmi: serves DflowfmBmi on port 50051
+ARG ENGINE_IMAGE=localhost/delft3d-dflowfm:DIMRset_2027.01
+
+FROM ${ENGINE_IMAGE} AS engine
+
+FROM almalinux:8
+
+ARG DELFT3D_TAG=DIMRset_2027.01
+ARG DELFT3D_COMMIT=unknown
+ARG INTEL_ONEAPI_VERSION=2024
+LABEL org.opencontainers.image.title="dflowfm-grpc4bmi" \
+      org.opencontainers.image.description="D-Flow FM (Deltares/Delft3D ${DELFT3D_TAG}) with a grpc4bmi server" \
+      org.opencontainers.image.source="https://github.com/Deltares/Delft3D" \
+      org.opencontainers.image.revision="${DELFT3D_COMMIT}" \
+      org.opencontainers.image.licenses="AGPL-3.0-only AND GPL-3.0-only AND LGPL-2.1-only" \
+      nl.deltares.delft3d.tag="${DELFT3D_TAG}" \
+      com.intel.oneapi.version="${INTEL_ONEAPI_VERSION}"
+
+COPY --from=engine /delft3d/ /delft3d/
+
+RUN dnf install --assumeyes python3.12 python3.12-pip && dnf clean all
+
+COPY environment/requirements.lock /tmp/requirements.lock
+RUN python3.12 -m pip install --no-cache-dir --constraint /tmp/requirements.lock \
+        grpc4bmi bmipy numpy \
+    && rm /tmp/requirements.lock
+
+COPY src/zeeland/bmi/dflowfm_bmi.py /opt/zeeland-bmi/dflowfm_bmi.py
+
+ENV PATH=/delft3d/bin:${PATH} \
+    LD_LIBRARY_PATH=/delft3d/lib \
+    DFLOWFM_LIB=/delft3d/lib/libdflowfm.so \
+    PYTHONPATH=/opt/zeeland-bmi \
+    BMI_PORT=50051 \
+    OMP_NUM_THREADS=4
+EXPOSE 50051
+
+ENTRYPOINT ["python3.12", "-m", "grpc4bmi.run_server", "--name", "dflowfm_bmi.DflowfmBmi", "--port", "50051"]

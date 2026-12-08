@@ -71,8 +71,37 @@ A Fedora update (2026-12-01) replaced `libnetcdf.so.19` with `.so.22` and broke 
 (eWaterCycle failed to import). Fixed by rebuilding with `scripts/build_esmf.sh`; the old build
 is at `~/.local/esmf-8.9.1.netcdf19-broken`. The VM needs the same rebuild after such an update.
 
+## D-Flow FM build (in progress, 2026-12-08)
+
+Own image built from Deltares/Delft3D source (decision log 2026-12-08). Nothing has run with D-Flow
+FM yet: the build itself runs on the VM.
+
+- `scripts/build_dflowfm_image.sh` builds four images, each on the previous one. Logs, timings,
+  image sizes and the image id go to `~/delft3d-src/logs-<tag>-<time>/build_info.txt`.
+  1. `localhost/buildtools:oneapi-2024`: Intel oneAPI 2024 compilers, CMake, Conan, on
+     `almalinux:8`.
+  2. `localhost/third-party-libs:oneapi-2024-ifx-Release`: HDF5, NetCDF, METIS, ESMF and others.
+  3. `localhost/delft3d-dflowfm:DIMRset_2027.01`: Delft3D at the release tag (commit
+     c77c3eb1), configuration `dflowfm`, Conan dependencies built from Deltares' recipes.
+  4. `localhost/dflowfm-grpc4bmi:DIMRset_2027.01`: ours (`environment/Dockerfile.dflowfm`). It
+     adds Python 3.12, grpc4bmi 0.6.1 and bmipy 2.0.1 (pinned by `requirements.lock`), plus the
+     adapter. The entrypoint is the grpc4bmi server on port 50051.
+  Standalone runs use `--entrypoint dflowfm`.
+- `src/zeeland/bmi/dflowfm_bmi.py`: BMI 2.0 adapter on `libdflowfm.so`. Tested against a fake
+  library (`tests/test_dflowfm_bmi.py`, 7 tests).
+- `scripts/dflowfm_box.py check <image>`: a 10 x 3 km box with a 1 m sine boundary, run for 2
+  days, standalone and through grpc4bmi. Pass: `s1` agrees to 1e-6 m at 3 observation points,
+  `zbndz` can be set and read back, and no container is left behind.
+- Checked on the PC without D-Flow FM: the image's Python layer builds on Alma 8 with an empty
+  stand-in `/delft3d`, and the grpc4bmi server in it answers a client. The box case is written
+  by HYDROLIB-core (120 cells).
+
+To do: run the build on the VM; run `dflowfm_box.py check`; owner pushes to GHCR; pin the digest
+in `bootstrap.sh`; then Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
+
 ## Open items
 
-- D-Flow FM build or Deltares container (owner).
+- D-Flow FM: build the image on the VM (`scripts/build_dflowfm_image.sh`); licence question
+  on sharing the image (decision log 2026-12-08, owner).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.

@@ -1,0 +1,4 @@
+# Build context of Dockerfile.dflowfm is the repo root: send only what the image needs.
+*
+!src/zeeland/bmi/dflowfm_bmi.py
+!environment/requirements.lock
