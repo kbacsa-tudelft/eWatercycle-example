@@ -85,6 +85,7 @@ step 4-dflowfm-grpc4bmi docker build "$REPO_ROOT" \
     -f "$REPO_ROOT/environment/Dockerfile.dflowfm" \
     -t "$IMAGE" \
     --build-arg ENGINE_IMAGE="$ENGINE" \
+    --build-arg TOOLCHAIN_IMAGE="$THIRDPARTY:$THIRDPARTY_TAG" \
     --build-arg DELFT3D_TAG="$TAG" \
     --build-arg DELFT3D_COMMIT="$COMMIT" \
     --build-arg INTEL_ONEAPI_VERSION="$ONEAPI"

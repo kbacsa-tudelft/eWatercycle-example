@@ -103,6 +103,12 @@ on the unit-test target `test_dflowfm_kernel_gtest`. That target copies the Wind
 release's Docker build path, not a compile error. Fixed in the script: `doc/delft3d.Dockerfile`
 now gets its own ignore file without the `*.dll` rule.
 
+Second VM build (2026-12-08): all four images built (step 3 reused the cache, 40 s). The final
+check found `libirc.so` (Intel compiler runtime) missing: Deltares' install does not bundle it.
+Fixed in `Dockerfile.dflowfm`: a `bundle` stage on the third-party-libs image runs `ldd` over
+/delft3d and copies every library that resolves under /opt or /usr/local into /delft3d/lib.
+The stage was tested with stand-in images on the PC.
+
 To do: rerun the build on the VM; run `dflowfm_box.py check`; owner pushes to GHCR; pin the digest
 in `bootstrap.sh`; then Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 

@@ -2,14 +2,41 @@
 #
 # ENGINE_IMAGE is the Delft3D image built from Deltares/Delft3D source with Deltares' own
 # doc/delft3d.Dockerfile (Intel oneAPI ifx, AlmaLinux 8). It holds the standalone `dflowfm`
-# and `libdflowfm.so` of one build in /delft3d, with their libraries bundled. Both stay in
-# this image, so standalone runs and BMI runs use the same binary.
+# and `libdflowfm.so` of one build in /delft3d, with most of their libraries bundled. Both stay
+# in this image, so standalone runs and BMI runs use the same binary.
+#
+# TOOLCHAIN_IMAGE is the third-party-libs image the engine was compiled in. The `bundle` stage
+# copies the libraries Deltares' install leaves out into /delft3d/lib: Intel runtime libraries
+# (first VM build: `libirc.so` not found) and anything else under /opt or /usr/local.
 #
 #   docker run --rm --entrypoint dflowfm <image> --version        # standalone
 #   started by eWaterCycle/grpc4bmi: serves DflowfmBmi on port 50051
 ARG ENGINE_IMAGE=localhost/delft3d-dflowfm:DIMRset_2027.01
+ARG TOOLCHAIN_IMAGE=localhost/third-party-libs:oneapi-2024-ifx-Release
 
 FROM ${ENGINE_IMAGE} AS engine
+
+FROM ${TOOLCHAIN_IMAGE} AS bundle
+COPY --from=engine /delft3d/ /delft3d/
+RUN <<"EOF"
+#!/usr/bin/env bash
+source /etc/bashrc  # oneAPI environment: LD_LIBRARY_PATH includes the Intel runtime
+set -eo pipefail
+export LD_LIBRARY_PATH=/delft3d/lib:/usr/local/lib:$LD_LIBRARY_PATH
+cd /delft3d
+for pass in 1 2 3 4 5; do  # a copied library can need further libraries
+    new=0
+    for f in $( { ldd bin/* lib/*.so* 2>/dev/null || true; } \
+                | awk '$2 == "=>" && $3 ~ /^\/(opt|usr\/local)\// {print $3}' | sort -u ); do
+        if [[ ! -e lib/$(basename "$f") ]]; then
+            cp --dereference "$f" lib/
+            echo "bundled $f"
+            new=1
+        fi
+    done
+    [[ $new == 0 ]] && break
+done
+EOF
 
 FROM almalinux:8
 
@@ -24,7 +51,7 @@ LABEL org.opencontainers.image.title="dflowfm-grpc4bmi" \
       nl.deltares.delft3d.tag="${DELFT3D_TAG}" \
       com.intel.oneapi.version="${INTEL_ONEAPI_VERSION}"
 
-COPY --from=engine /delft3d/ /delft3d/
+COPY --from=bundle /delft3d/ /delft3d/
 
 RUN dnf install --assumeyes python3.12 python3.12-pip && dnf clean all
 
