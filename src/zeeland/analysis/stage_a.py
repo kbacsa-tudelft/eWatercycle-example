@@ -1,7 +1,10 @@
 """Phase 4 Stage A check: standalone model water levels vs the validation gauges.
 
 Usage: python -m zeeland.analysis.stage_a --his runs/sfincs_stageA/sfincs_his.nc --spinup-days 1
-Writes reports/figures/phase4/stage_a_timeseries.png and stage_a_stats.json.
+           [--label dflowfm]
+Writes reports/figures/phase4/stage_a_timeseries.png and stage_a_stats.json; with a label other
+than SFINCS, stage_a_<label>_timeseries.png and stage_a_<label>_stats.json. Reads SFINCS
+(`point_zs`) and D-Flow FM (`waterlevel`) history files.
 """
 
 import argparse
@@ -21,8 +24,9 @@ OUT = REPO_ROOT / "reports" / "figures" / "phase4"
 
 def stats(his: Path, spinup_days: float) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     with xr.open_dataset(his) as ds:
-        zs = ds["point_zs"].load()
-        names = [n.decode().strip() for n in ds["station_name"].values]
+        zs = ds["point_zs" if "point_zs" in ds else "waterlevel"].load()
+        names = [n.decode().strip() if isinstance(n, bytes) else str(n).strip()
+                 for n in ds["station_name"].values]  # fmt: skip
     model = pd.DataFrame(zs.values, index=zs["time"].values, columns=names)
     t0 = model.index[0] + pd.Timedelta(days=spinup_days)
     model = model[model.index >= t0]
@@ -33,12 +37,13 @@ def stats(his: Path, spinup_days: float) -> tuple[dict, pd.DataFrame, pd.DataFra
     return result, model, obs
 
 
-def plot(model: pd.DataFrame, obs: pd.DataFrame, result: dict, path: Path) -> None:
+def plot(model: pd.DataFrame, obs: pd.DataFrame, result: dict, path: Path,
+         label: str = "SFINCS") -> None:  # fmt: skip
     fig, axes = plt.subplots(len(model.columns), 1, figsize=(11, 2.0 * len(model.columns)),
                              sharex=True)  # fmt: skip
     for ax, name in zip(axes, model.columns, strict=True):
         ax.plot(obs.index, obs[name], color="0.2", lw=1.0, label="observed")
-        ax.plot(model.index, model[name], color="tab:blue", lw=1.0, label="SFINCS")
+        ax.plot(model.index, model[name], color="tab:blue", lw=1.0, label=label)
         r = result[name]
         ax.set_title(
             f"{name}: amplitude ratio {r['amplitude_ratio']:.2f}, RMSE {r['rmse_m']:.2f} m, "
@@ -57,12 +62,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--his", type=Path, required=True)
     parser.add_argument("--spinup-days", type=float, default=1.0)
+    parser.add_argument("--label", default="SFINCS", help="model name for legend and file names")
     args = parser.parse_args()
+    stem = "stage_a" if args.label == "SFINCS" else f"stage_a_{args.label.lower()}"
     result, model, obs = stats(args.his, args.spinup_days)
     OUT.mkdir(parents=True, exist_ok=True)
-    plot(model, obs, result, OUT / "stage_a_timeseries.png")
+    plot(model, obs, result, OUT / f"{stem}_timeseries.png", args.label)
     window = f"{model.index[0]} to {model.index[-1]} UTC"
-    (OUT / "stage_a_stats.json").write_text(
+    (OUT / f"{stem}_stats.json").write_text(
         json.dumps({"window": window, "stations": result}, indent=1) + "\n"
     )
     for name, r in result.items():

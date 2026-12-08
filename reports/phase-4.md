@@ -71,10 +71,9 @@ A Fedora update (2026-12-01) replaced `libnetcdf.so.19` with `.so.22` and broke 
 (eWaterCycle failed to import). Fixed by rebuilding with `scripts/build_esmf.sh`; the old build
 is at `~/.local/esmf-8.9.1.netcdf19-broken`. The VM needs the same rebuild after such an update.
 
-## D-Flow FM build (in progress, 2026-12-08)
+## D-Flow FM build (2026-12-08)
 
-Own image built from Deltares/Delft3D source (decision log 2026-12-08). Nothing has run with D-Flow
-FM yet: the build itself runs on the VM.
+Own image built from Deltares/Delft3D source on the VM (decision log 2026-12-08).
 
 - `scripts/build_dflowfm_image.sh` builds four images, each on the previous one. Logs, timings,
   image sizes and the image id go to `~/delft3d-src/logs-<tag>-<time>/build_info.txt`.
@@ -139,8 +138,76 @@ package). It is pinned in `environment/dflowfm.image`, and `bootstrap.sh` pulls 
 
 To do: Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 
+## D-Flow FM Stage A (2026-12-08)
+
+**Grid** (`zeeland.model.mesh`, settings in `config.yaml` `dflowfm.mesh`):
+- Method:
+  - 1600 m rectangular base mesh, with its west and north edges on the open boundary;
+  - estuary box (x 20 to 95 km, y 362 to 418 km) refined to at least 200 m;
+  - wave-Courant refinement on the 200 m domain bed level (60 s, smallest cell 100 m);
+  - cut to the cells whose centre lies on an active 200 m domain cell.
+- **62,638 cells** (51,548 quadrilaterals, 11,090 triangles at transitions; spec under 200,000).
+  Cell size: 10th percentile 100 m, median 200 m, 90th 400 m, 99th 800 m. 22 s to build.
+- Bed level: bilinear from the 50 m merged bed level at the nodes, `BedlevType = 3`. Source by
+  cell centre: vaklodingen 91.7%, EMODnet 7.3%, AHN 0.9%.
+- Figure: `figures/phase4/mesh.png`.
+- Problems met along the way:
+  - MeshKernel's polygon deletion took 12 min for the islands. The cut is now done on the face
+    list in Python.
+  - The first grid failed D-Flow FM's "network is not orthogonal" check. Small land pockets
+    enclosed by water had been merged into 5- and 6-sided cells. Pockets of up to 4 cells are
+    now kept as dry cells, and MeshKernel finds no non-orthogonal edges.
+
+**Case** (`zeeland.model.dflowfm`, settings `dflowfm.case`):
+- Sea boundary: the 16 master `/boundary` points (GTSM total water level, m NAP) as time series,
+  snapped onto the open edges. The first and last points are stretched to the ends of the open
+  boundary (y 362 km, x 60 km). This opens 248 boundary cells.
+- Scheldt: discharge (Schelle, daily) as a lateral inflow at Doel, the end of the grid.
+- The 9 validation gauges on the nearest cell deeper than -3 m NAP.
+- Manning 0.024, CFL 0.7, `dtMax` 60 s, his output every 10 min, map output every 30 min.
+- Not yet included:
+  - The Oosterscheldekering gates: `structures.yaml` has sill levels and gate counts but no
+    coordinates of the three openings.
+  - ERA5 meteo: the regridding code is on the unmerged Phase 5 branch.
+
+**Run** (`runs/dflowfm_stageA`, 2019-03-01 to 2019-03-09, image `sha256:4c243411...`, PC, 6
+OpenMP threads):
+- Stable: 22,603 time steps, average 30.6 s, 16 setbacks, 39 min.
+- The time step was mostly limited by a few 100 m cells near Saeftinghe (74.3, 374.1 km), near
+  the Kreekrak (73.1, 390.2 km) and in the inner Eastern Scheldt (70.0, 410.7 km).
+- The map file was 4 GB. Map output is now single precision without edge velocities, fluxes,
+  viscosity and friction, for the next runs.
+
+**Result** (after 1 day of spin-up, 2019-03-02 to 2019-03-09). Figure:
+`figures/phase4/stage_a_dflowfm_timeseries.png`.
+
+| Gauge | Amplitude ratio | RMSE (m) | Bias (m) | Lag (min) | SFINCS ratio / RMSE |
+| --- | --- | --- | --- | --- | --- |
+| Vlissingen | 1.09 | 0.20 | +0.00 | +10 | 1.08 / 0.19 |
+| Terneuzen | 1.12 | 0.23 | -0.05 | 0 | 1.14 / 0.28 |
+| Hansweert | 1.15 | 0.31 | -0.12 | 0 | 1.20 / 0.42 |
+| Bath | 1.17 | 0.40 | -0.14 | -10 | 1.23 / 0.59 |
+| Roompot Buiten | 1.15 | 0.22 | +0.04 | +10 | 1.19 / 0.28 |
+| Stavenisse | 1.30 | 0.43 | +0.04 | -30 | 1.38 / 0.55 |
+| Cadzand | 1.05 | 0.19 | +0.05 | +10 | 1.03 / 0.18 |
+| Westkapelle | 1.09 | 0.15 | +0.02 | 0 | 1.07 / 0.14 |
+| Brouwershavensche Gat | 1.23 | 0.24 | +0.07 | +10 | 1.29 / 0.28 |
+
+**Stage A acceptance: pass.** The run is stable, and Vlissingen's amplitude ratio is 1.09
+(criterion: within about 30%).
+- The tide is too large everywhere (ratio 1.05 to 1.30), mostly through low waters that are too
+  low. The likely causes:
+  - Manning 0.024 is too smooth;
+  - the open barrier: Stavenisse is worst, and the Oosterscheldekering is missing.
+- Phase 5 calibration covers both.
+- D-Flow FM is better than SFINCS at the inner Western Scheldt gauges (Bath RMSE 0.40 against
+  0.59 m) and in the Eastern Scheldt.
+
 ## Open items
 
-- D-Flow FM: Stage A (Zeeland model), Stage B (`zbndz` override), Stage C (plugin).
+- D-Flow FM Stage A follow-ups:
+  - Oosterscheldekering gates: coordinates of the three openings needed.
+  - ERA5 meteo: after the Phase 5 merge.
+- D-Flow FM: Stage B (`zbndz` override), Stage C (plugin).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.
