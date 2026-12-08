@@ -128,12 +128,19 @@ VM, 2026-12-08):
   - HYDROLIB-core 1.6.1 writes some keywords that D-Flow FM 2027.01 calls deprecated or
     unknown (warnings only).
 
-To do: owner pushes to GHCR; pin the digest
-in `bootstrap.sh`; then Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
+**Published** (2026-12-08): the owner pushed the VM image to the organization's GHCR as
+`ghcr.io/tud-floodrisk/dflowfm-grpc4bmi:DIMRset_2027.01`, digest
+`sha256:4c243411a4578f94c9e670285682f45d033a882e1d3d106d9c09e7033ae1fa0d` (775 MB, private
+package). It is pinned in `environment/dflowfm.image`, and `bootstrap.sh` pulls it.
+- Pulled on the PC (Fedora); the smoke test passed with the same results as on the VM: 0.000 m,
+  2.13 m range, `zbndz` OK, no container left.
+- This image was built before commit a7c54ab, so its component name is still "D-Flow FM
+  Deltares, D-Flow FM1.2.184.Unknown". This is cosmetic only; it is fixed at the next rebuild.
+
+To do: Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 
 ## Open items
 
-- D-Flow FM: build the image on the VM (`scripts/build_dflowfm_image.sh`); licence question
-  on sharing the image (decision log 2026-12-08, owner).
+- D-Flow FM: Stage A (Zeeland model), Stage B (`zbndz` override), Stage C (plugin).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.
