@@ -96,7 +96,14 @@ FM yet: the build itself runs on the VM.
   stand-in `/delft3d`, and the grpc4bmi server in it answers a client. The box case is written
   by HYDROLIB-core (120 cells).
 
-To do: run the build on the VM; run `dflowfm_box.py check`; owner pushes to GHCR; pin the digest
+First VM build (2026-12-08): buildtools 587 s, third-party-libs 953 s. In step 3, the Conan
+dependencies, `dflowfm-cli` and `libdflowfm.so` all compiled (about 945 s). The step then failed
+on the unit-test target `test_dflowfm_kernel_gtest`. That target copies the Windows file
+`msvcr100.dll`, which Deltares' own `.dockerignore` keeps out of the build context: a bug in the
+release's Docker build path, not a compile error. Fixed in the script: `doc/delft3d.Dockerfile`
+now gets its own ignore file without the `*.dll` rule.
+
+To do: rerun the build on the VM; run `dflowfm_box.py check`; owner pushes to GHCR; pin the digest
 in `bootstrap.sh`; then Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 
 ## Open items

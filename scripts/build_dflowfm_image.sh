@@ -39,6 +39,12 @@ if [[ ! -d $SRC/.git ]]; then
 fi
 COMMIT=$(git -C "$SRC" rev-parse HEAD)
 
+# Deltares' .dockerignore drops all *.dll, but at DIMRset_2027.01 the dflowfm_kernel unit-test
+# target copies third_party_open/pthreads/bin/x64/msvcr100.dll on every platform, so the build
+# fails at the very end (first VM build, 2026-12-08). BuildKit reads <Dockerfile>.dockerignore
+# before the root one: same rules, minus the *.dll line, for doc/delft3d.Dockerfile only.
+grep -v '^\*\*/\*\.dll' "$SRC/.dockerignore" >"$SRC/doc/delft3d.Dockerfile.dockerignore"
+
 step() {  # step <name> <command...>: run, log, time
     local name=$1 start
     shift
