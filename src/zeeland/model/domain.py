@@ -3,6 +3,15 @@
 Tidal cells are surveyed water cells (vaklodingen, or EMODnet below NAP) below
 `max_active_level` that connect to the open sea edges (flood fill). AHN cells are land by
 definition, so polders behind dikes stay inactive even where the 50 m dikes have gaps.
+
+Crests (config `domain.crests`): a 50 m cell is also land when any 5 m AHN value in it is above
+`max_active_level`. Vaklodingen covers some closure dams and smooths them to +2 to +3 m NAP, so
+without this the flood fill crossed the Brouwersdam, Philipsdam and Oesterdam into the
+Grevelingen, Volkerak and Markiezaatsmeer. The Oosterscheldekering openings are exempt (its piers
+stand above water every 45 m): cells within `exempt_buffer` of its OSM gate lines. Closure dams
+are thus impermeable: right for tide and storm runs, not for overtopping or breach scenarios
+(decision log 2026-12-09).
+
 The result is coarsened to the model resolution. Model independent.
 
 Usage: python -m zeeland.model.domain
@@ -17,9 +26,9 @@ import rasterio
 import xarray as xr
 from scipy import ndimage
 
-from zeeland.ingest.common import REPO_ROOT
+from zeeland.ingest.common import REPO_ROOT, source_dir
 from zeeland.model.bathymetry import OUT_DIR as BATHY_DIR
-from zeeland.model.bathymetry import SOURCES, load_config
+from zeeland.model.bathymetry import SOURCES, Grid, ahn_max, load_config
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +54,25 @@ def tidal_cells(
     return np.isin(labels, keep[keep > 0])
 
 
+def exempt_cells(grid: Grid, buffer_m: float, crs: str) -> np.ndarray:
+    """Cells within `buffer_m` of the Oosterscheldekering gate lines (OSM)."""
+    import json
+
+    from pyproj import Transformer
+    from rasterio.features import rasterize
+    from shapely.geometry import LineString, mapping
+
+    path = source_dir("structures") / "osm" / "oosterscheldekering_gates.geojson"
+    to_grid = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    shapes = [
+        mapping(LineString(np.column_stack(to_grid.transform(*np.asarray(c).T))).buffer(buffer_m))
+        for c in (f["geometry"]["coordinates"] for f in json.loads(path.read_text())["features"]
+                  if f["properties"]["kind"] == "gate")
+    ]  # fmt: skip
+    shape = (grid.height, grid.width)
+    return rasterize(shapes, out_shape=shape, transform=grid.transform, all_touched=True) == 1
+
+
 def coarsen(a: np.ndarray, factor: int, func) -> np.ndarray:
     h, w = a.shape[0] // factor, a.shape[1] // factor
     blocks = a[: h * factor, : w * factor].reshape(h, factor, w, factor)
@@ -65,6 +93,16 @@ def build(cfg: dict, bathy_dir: Path = BATHY_DIR) -> xr.Dataset:
     x = transform.c + res * (cols + 0.5)
     y = transform.f - res * (rows + 0.5)
     seeds = edge_seeds(bed.shape, x, y, d["open_boundary"])
+    if d.get("crests"):
+        h, w = bed.shape
+        extent = {"xmin": transform.c, "ymax": transform.f,
+                  "xmax": transform.c + res * w, "ymin": transform.f - res * h}  # fmt: skip
+        grid = Grid(extent, res, cfg["crs"])
+        crest = ahn_max(grid) > d["max_active_level"]
+        crest &= ~exempt_cells(grid, d["crests"]["exempt_buffer"], cfg["crs"])
+        log.info("%d crest cells (AHN max > %s m NAP) set to land", crest.sum(),
+                 d["max_active_level"])  # fmt: skip
+        water &= ~crest
     tidal = tidal_cells(bed, water, seeds, d["max_active_level"])
 
     bed_m = coarsen(bed, factor, np.nanmean).astype("float32")

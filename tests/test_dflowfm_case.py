@@ -1,8 +1,11 @@
 """Tests for the D-Flow FM grid and case helpers (no D-Flow FM run)."""
 
+from pathlib import Path
+
 import meshkernel as mkl
 import numpy as np
 import pandas as pd
+import pytest
 
 from zeeland.model.dflowfm import obs_points, series_forcing, snap_to_edges
 from zeeland.model.mesh import enclosed, face_neighbours
@@ -61,3 +64,29 @@ def test_obs_points_nearest_deep_cell():
     fz = np.array([-1.0, -5.0, -6.0])  # first cell too shallow
     ox, oy = obs_points(fx, fy, fz, [10.0], [0.0], max_bed=-3.0)
     assert (ox[0], oy[0]) == (100.0, 0.0)
+
+
+GATES_FILE = Path(__file__).parents[1] / "data/raw/structures/osm/oosterscheldekering_gates.geojson"
+
+
+@pytest.mark.skipif(
+    not GATES_FILE.exists(), reason="needs data/raw (python -m zeeland.ingest.osm_barrier)"
+)
+def test_barrier_geometry_and_values():
+    from shapely.geometry import LineString
+
+    from zeeland.model.dflowfm import barrier
+
+    dams, gates = barrier("EPSG:28992")
+    assert [g.id for g in gates] == ["osk_hammen", "osk_schaar", "osk_roompot"]
+    assert [g.crestwidth for g in gates] == [15 * 39.5, 16 * 39.5, 31 * 39.5]
+    assert all(g.crestlevel == -7.17 and g.gateopeningwidth == 0.0 for g in gates)
+    assert [g.gateloweredgelevel for g in gates] == [0.8, 1.0, 1.0]
+    # Dams and gate spans tile the axis: lengths add up, and no dam crosses a gate span.
+    dam_lines = [LineString(xy) for xy in dams.values()]
+    gate_lines = [LineString(list(zip(g.xcoordinates, g.ycoordinates, strict=True))) for g in gates]
+    total = sum(line.length for line in dam_lines + gate_lines)
+    assert 10_300 < total < 10_500  # the N57 axis from Noord-Beveland to Schouwen
+    for d in dam_lines:
+        for g in gate_lines:
+            assert d.intersection(g).length < 1e-6

@@ -54,3 +54,36 @@ def test_build_keeps_only_boundary_connected_cells(tmp_path):
     assert ds["active"].values[:, :2].all() and not ds["active"].values[:, 2:].any()
     assert ds["boundary"].values[:, 0].all() and ds["boundary"].values.sum() == 4
     assert float(ds["bed_level"].values[0, 0]) == -10.0
+
+
+def test_crests_close_smoothed_dams(tmp_path, monkeypatch):
+    # Sea in the west, a lake in the east, a dam between them that the survey smoothed to +2 m
+    # (below max_active_level, surveyed as water): without crests the lake leaks into the domain.
+    bed = np.full((8, 8), -10.0)
+    bed[:, 4] = 2.0
+    source = np.full(bed.shape, SOURCES["vaklodingen"])
+    t = Affine(50, 0, 0, 0, -50, 400)
+    _write(tmp_path / "bed_level_nap.tif", bed, "float32", t)
+    _write(tmp_path / "bed_level_source.tif", source, "uint8", t)
+    cfg = {
+        "crs": "EPSG:28992",
+        "domain": {
+            "resolution": 50,
+            "max_active_level": 4.0,
+            "min_wet_fraction": 0.5,
+            "open_boundary": {"west_y": [0, 400], "north_x": [0, 0]},
+        },
+    }
+    assert dm.build(cfg, tmp_path)["active"].values[:, 5:].all()  # leak
+
+    crest = np.full(bed.shape, np.nan)
+    crest[:, 4] = 10.0  # AHN sees the real crest
+    monkeypatch.setattr(dm, "ahn_max", lambda grid: crest)
+    gap = np.zeros(bed.shape, dtype=bool)
+    monkeypatch.setattr(dm, "exempt_cells", lambda grid, buffer_m, crs: gap)
+    cfg["domain"]["crests"] = {"exempt_buffer": 75}
+    active = dm.build(cfg, tmp_path)["active"].values
+    assert active[:, :4].all() and not active[:, 4:].any()  # dam closes the lake
+
+    gap[3, 4] = True  # an exempt opening in the dam (like the barrier) reconnects it
+    assert dm.build(cfg, tmp_path)["active"].values[:, 5:].all()

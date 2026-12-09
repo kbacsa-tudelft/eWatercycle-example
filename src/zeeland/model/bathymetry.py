@@ -134,6 +134,20 @@ def ahn(grid: Grid, min_valid: float, raw_dir: Path = RAW_DIR) -> np.ndarray:
     return out
 
 
+def ahn_max(grid: Grid, raw_dir: Path = RAW_DIR) -> np.ndarray:
+    """Highest AHN DTM value (5 m) in each grid cell, NaN without AHN data. Used to find dam,
+    dike and quay crests that the block-averaged bed level smooths away."""
+    out = grid.empty()
+    for f in sorted((raw_dir / "ahn").glob("*.tif")):
+        with rasterio.open(f) as r:
+            z = r.read(1).astype("float32")
+            z[(z == r.nodata) | (np.abs(z) > 1e4)] = np.nan
+            if np.isnan(z).all():
+                continue
+            warp_into(grid, out, z, r.transform, grid.crs, Resampling.max)
+    return out
+
+
 def nllat_on_grid(grid: Grid, raw_dir: Path = RAW_DIR) -> np.ndarray:
     """NAP height above LAT (m) at grid centres: linear inside the NLLAT points, nearest outside."""
     pts = pd.read_csv(raw_dir / "nllat" / "nllat2018_points.csv")

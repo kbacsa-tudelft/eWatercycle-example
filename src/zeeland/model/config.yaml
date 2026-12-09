@@ -26,6 +26,12 @@ domain:
   open_boundary:
     west_y: [362000, 432000]  # Belgian coast at the west edge to the NW corner
     north_x: [-20000, 60000]
+  # Dam, dike and quay crests as land: a 50 m cell is land if any 5 m AHN value in it is above
+  # max_active_level. Keeps the closed basins (Grevelingen, Volkerak, Markiezaatsmeer) out.
+  # Closure dams are then impermeable: fine for tide and storm runs, not for overtopping or breach
+  # scenarios (decision log 2026-12-09).
+  crests:
+    exempt_buffer: 75  # m around the Oosterscheldekering gate lines (piers stand above water)
 
 # SFINCS: temporary placeholder for D-Flow FM (decision log), run through eWaterCycle with the
 # BMI image in zeeland.plugin.sfincs. Keywords under `parameters` go into sfincs.inp as-is.
@@ -62,3 +68,4 @@ dflowfm:
     obs_max_bed: -3.0  # m NAP: gauges go to the nearest cell deeper than this
     scheldt_station: schelle_calc
     scheldt_lateral_xy: [77600, 369300]  # m RD, upstream end of the grid (Doel)
+    barrier: true  # Oosterscheldekering (open): thin dams + gates in the three openings

@@ -138,7 +138,7 @@ package). It is pinned in `environment/dflowfm.image`, and `bootstrap.sh` pulls 
 
 To do: Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
 
-## D-Flow FM Stage A (2026-12-08)
+## D-Flow FM Stage A (2026-12-08, updated 2026-12-09)
 
 **Grid** (`zeeland.model.mesh`, settings in `config.yaml` `dflowfm.mesh`):
 - Method:
@@ -146,68 +146,107 @@ To do: Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
   - estuary box (x 20 to 95 km, y 362 to 418 km) refined to at least 200 m;
   - wave-Courant refinement on the 200 m domain bed level (60 s, smallest cell 100 m);
   - cut to the cells whose centre lies on an active 200 m domain cell.
-- **62,638 cells** (51,548 quadrilaterals, 11,090 triangles at transitions; spec under 200,000).
-  Cell size: 10th percentile 100 m, median 200 m, 90th 400 m, 99th 800 m. 22 s to build.
-- Bed level: bilinear from the 50 m merged bed level at the nodes, `BedlevType = 3`. Source by
-  cell centre: vaklodingen 91.7%, EMODnet 7.3%, AHN 0.9%.
+- **53,814 cells**, triangles and quadrilaterals only, no non-orthogonal edges (spec: under
+  200,000). Cell size: 10th percentile 100 m, median 200 m, 90th 400 m, 99th 800 m. 22 s to
+  build. (62,638 cells before the domain fix below.)
+- Bed level: bilinear from the 50 m merged bed level at the nodes, `BedlevType = 3`.
 - Figure: `figures/phase4/mesh.png`.
 - Problems met along the way:
   - MeshKernel's polygon deletion took 12 min for the islands. The cut is now done on the face
     list in Python.
   - The first grid failed D-Flow FM's "network is not orthogonal" check. Small land pockets
     enclosed by water had been merged into 5- and 6-sided cells. Pockets of up to 4 cells are
-    now kept as dry cells, and MeshKernel finds no non-orthogonal edges.
+    now kept as dry cells.
+
+**Domain fix: closed basins** (2026-12-09, decision log). The first D-Flow FM GIF showed the
+Grevelingen with a tide around a mean of +1.08 m NAP; the real lake is closed and about -0.2 m.
+- Cause: the Grevelingen, the Volkerak and the Markiezaatsmeer were in the domain since Phase 4
+  (SFINCS too). Vaklodingen covers the closure dams and smooths them to +2 to +3 m NAP, under
+  the +4 m threshold of the flood fill. In D-Flow FM, spring tides spilled over the smoothed
+  Brouwersdam.
+- Fix (`zeeland.model.domain`, config `domain.crests`): a 50 m cell is land when any 5 m AHN
+  value in it is above +4 m NAP. Across the Brouwersdam AHN gives +10.7 and +11.6 m. The
+  Oosterscheldekering openings are exempt.
+- Domain 103,038 -> 97,871 active 200 m cells. Removed: Grevelingen + Volkerak 141.5 km2,
+  Markiezaatsmeer / Zoommeer 20.4 km2, the canal by Tholen 4.1 km2, and about 10 small harbour
+  basins behind narrow quay entrances (0.5-2.3 km2 each). Every gauge still lies within 253 m of
+  an active cell. The old domain is kept as `data/model/domain/domain_200m_before_crests.nc`.
+
+**Oosterscheldekering** (2026-12-09, `zeeland.ingest.osm_barrier`, `dflowfm.barrier()`):
+- The first grid had no barrier: the dam sections were shallow wet cells, so the tide flowed
+  around the openings.
+- Positions from OpenStreetMap: all 62 gates (Hammen 15, Schaar van Roggenplaat 16, Roompot 31,
+  matching `structures.yaml`) and the barrier axis (the N57 road, land to land, 10.4 km).
+- Thin dams along the axis outside the three openings; one `gate` structure per opening:
+  - flow width = gates x 39.5 m: 592.5, 632 and 1224.5 m;
+  - sill -7.17 m NAP for all openings (gross area 17,550 m2 / 2,449 m; per-opening sills are not
+    published);
+  - open: lower edge at the upper beam bottom (+0.8 m NAP Hammen, +1.0 m NAP others).
+- Rijkswaterstaat's `oosterschelde-dflowfm2d-v2024` schematisation (62 general structures) is to
+  replace this later (owner).
 
 **Case** (`zeeland.model.dflowfm`, settings `dflowfm.case`):
 - Sea boundary: the 16 master `/boundary` points (GTSM total water level, m NAP) as time series,
-  snapped onto the open edges. The first and last points are stretched to the ends of the open
-  boundary (y 362 km, x 60 km). This opens 248 boundary cells.
+  snapped onto the open edges and stretched to the ends of the open boundary (y 362 km, x 60 km).
 - Scheldt: discharge (Schelle, daily) as a lateral inflow at Doel, the end of the grid.
 - The 9 validation gauges on the nearest cell deeper than -3 m NAP.
-- Manning 0.024, CFL 0.7, `dtMax` 60 s, his output every 10 min, map output every 30 min.
-- Not yet included:
-  - The Oosterscheldekering gates: `structures.yaml` has sill levels and gate counts but no
-    coordinates of the three openings.
-  - ERA5 meteo: the regridding code is on the unmerged Phase 5 branch.
+- Manning 0.024, CFL 0.7, `dtMax` 60 s, his output every 10 min, map output every 30 min (single
+  precision, without edge velocities, fluxes, viscosity and friction: the full default set was 4
+  GB for 8 days).
+- Not yet included: ERA5 meteo (regridding code on the unmerged Phase 5 branch).
 
-**Run** (`runs/dflowfm_stageA`, 2019-03-01 to 2019-03-09, image `sha256:4c243411...`, PC, 6
-OpenMP threads):
-- Stable: 22,603 time steps, average 30.6 s, 16 setbacks, 39 min.
-- The time step was mostly limited by a few 100 m cells near Saeftinghe (74.3, 374.1 km), near
-  the Kreekrak (73.1, 390.2 km) and in the inner Eastern Scheldt (70.0, 410.7 km).
-- The map file was 4 GB. Map output is now single precision without edge velocities, fluxes,
-  viscosity and friction, for the next runs.
+**Runs** (2019-03-01 to 2019-03-09, image `sha256:4c243411...`, PC, 6 OpenMP threads):
+- `runs/dflowfm_stageA`: first grid, no barrier. 22,603 steps, average 30.6 s, 16 setbacks,
+  39 min.
+- `runs/dflowfm_stageA_v2`: closed basins and barrier. 20,704 steps, average 33.4 s, 22 setbacks,
+  28 min. The time step is mostly limited by a few 100 m cells near Saeftinghe and the Kreekrak.
 
 **Result** (after 1 day of spin-up, 2019-03-02 to 2019-03-09). Figure:
-`figures/phase4/stage_a_dflowfm_timeseries.png`.
+`figures/phase4/stage_a_dflowfm_timeseries.png` (v2). Animation (not committed):
+`figures/phase4/dflowfm_stageA_v2_water_level.gif`, 7-8 March, every 30 min, 1.07 MB
+(`python -m zeeland.analysis.dflowfm_gif runs/dflowfm_stageA_v2`).
 
-| Gauge | Amplitude ratio | RMSE (m) | Bias (m) | Lag (min) | SFINCS ratio / RMSE |
+| Gauge | v2: ratio | v2: RMSE (m) | v2: lag (min) | first run: ratio / RMSE | SFINCS: ratio / RMSE |
 | --- | --- | --- | --- | --- | --- |
-| Vlissingen | 1.09 | 0.20 | +0.00 | +10 | 1.08 / 0.19 |
-| Terneuzen | 1.12 | 0.23 | -0.05 | 0 | 1.14 / 0.28 |
-| Hansweert | 1.15 | 0.31 | -0.12 | 0 | 1.20 / 0.42 |
-| Bath | 1.17 | 0.40 | -0.14 | -10 | 1.23 / 0.59 |
-| Roompot Buiten | 1.15 | 0.22 | +0.04 | +10 | 1.19 / 0.28 |
-| Stavenisse | 1.30 | 0.43 | +0.04 | -30 | 1.38 / 0.55 |
-| Cadzand | 1.05 | 0.19 | +0.05 | +10 | 1.03 / 0.18 |
-| Westkapelle | 1.09 | 0.15 | +0.02 | 0 | 1.07 / 0.14 |
-| Brouwershavensche Gat | 1.23 | 0.24 | +0.07 | +10 | 1.29 / 0.28 |
+| Vlissingen | 1.09 | 0.19 | +10 | 1.09 / 0.20 | 1.08 / 0.19 |
+| Terneuzen | 1.11 | 0.22 | 0 | 1.12 / 0.23 | 1.14 / 0.28 |
+| Hansweert | 1.15 | 0.30 | 0 | 1.15 / 0.31 | 1.20 / 0.42 |
+| Bath | 1.16 | 0.40 | -10 | 1.17 / 0.40 | 1.23 / 0.59 |
+| Roompot Buiten | 1.15 | 0.20 | 0 | 1.15 / 0.22 | 1.19 / 0.28 |
+| Stavenisse | 1.22 | 0.29 | -10 | 1.30 / 0.43 | 1.38 / 0.55 |
+| Cadzand | 1.06 | 0.18 | +10 | 1.05 / 0.19 | 1.03 / 0.18 |
+| Westkapelle | 1.09 | 0.15 | 0 | 1.09 / 0.15 | 1.07 / 0.14 |
+| Brouwershavensche Gat | 1.23 | 0.24 | +10 | 1.23 / 0.24 | 1.29 / 0.28 |
 
 **Stage A acceptance: pass.** The run is stable, and Vlissingen's amplitude ratio is 1.09
 (criterion: within about 30%).
-- The tide is too large everywhere (ratio 1.05 to 1.30), mostly through low waters that are too
-  low. The likely causes:
-  - Manning 0.024 is too smooth;
-  - the open barrier: Stavenisse is worst, and the Oosterscheldekering is missing.
-- Phase 5 calibration covers both.
-- D-Flow FM is better than SFINCS at the inner Western Scheldt gauges (Bath RMSE 0.40 against
-  0.59 m) and in the Eastern Scheldt.
+- The barrier and the closed basins mainly improve the Eastern Scheldt: Stavenisse RMSE 0.43 ->
+  0.29 m, lag -30 -> -10 min. Other gauges hardly change.
+- The tide is still too large everywhere (ratio 1.06 to 1.23), mostly through low waters that
+  are too low. Manning 0.024 is probably too smooth; this is for the Phase 5 calibration.
+- Brouwershavensche Gat (1.23) did not change with the Grevelingen fix, so its excess comes from
+  elsewhere (outer delta, boundary).
+
+## Known limitations
+
+- **Closure dams are impermeable** (owner caveat, decision log 2026-12-09). Every crest above
+  +4 m NAP in AHN is land, so the Brouwersdam, Philipsdam, Oesterdam and the other closure dams
+  can never be overtopped or breached in this model. This holds for tide and storm runs (2018-2023
+  peaks about +3 m NAP at Roompot Buiten). It does NOT hold for catastrophic flood scenarios:
+  those need the basins behind the dams in the grid and the dams as D-Flow FM fixed weirs (crest
+  levels) or dam breaks, or a Rijkswaterstaat schematisation.
+- The Oosterscheldekering is schematic: OSM positions, one gate per opening, the same derived sill
+  level for all three openings.
+- Small harbour basins with entrances under about 50 m are left out.
 
 ## Open items
 
 - D-Flow FM Stage A follow-ups:
-  - Oosterscheldekering gates: coordinates of the three openings needed.
   - ERA5 meteo: after the Phase 5 merge.
+  - Rijkswaterstaat Oosterschelde D-Flow FM 2D v2024 schematisation for the barrier (owner request
+    via the IPLO servicedesk).
+  - Saeftinghe: water trapped in low marsh ground at low tide (also noted in Phase 6).
+- The Phase 5 SFINCS runs used the old domain with the closed basins (decision log 2026-12-09).
 - D-Flow FM: Stage B (`zbndz` override), Stage C (plugin).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.
