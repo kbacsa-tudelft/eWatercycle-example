@@ -1,0 +1,107 @@
+# Phase 6 report: figures, map and dashboard
+
+Date: 2026-12-03 · Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**.
+Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures and animations cover
+the three Phase 5 events (Ciara, Corrie, Pia).
+
+## What was done
+
+All outputs regenerate with one command from the master dataset (v0.2.0) and the run folders:
+
+```bash
+python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 min on the PC
+```
+
+- **Figures** (`zeeland.analysis.figures`). One function per figure, taking a `run_id`.
+  - `--run <run_id>` writes `reports/figures/<run_id>/`: time series per gauge (spring-neap
+    and peak window, PNG and SVG), constituents, skill table (CSV and Markdown), skill map,
+    setup figure and `captions.md`.
+  - `--compare <run_id> ...` writes `reports/figures/compare_<a>_vs_<b>/`: M2 error plot and
+    a table against the spec section 8 targets.
+  - `--fields runs/<run_id>` writes `field_<moment>.png`: water level and depth-averaged
+    velocity at high water, low water, peak flood and peak ebb at Vlissingen.
+- **Input data figures** (`zeeland.analysis.inputs`, `reports/figures/inputs/`, dashboard
+  page "Data"), each with a caption in `captions.md`:
+  - bathymetry source per cell and vaklodingen survey year;
+  - NLLAT2018 (LAT → NAP). There are no points in Belgian waters, where the nearest value is
+    used.
+  - M2 and S2 along the boundary, FES2014 vs GTSM 2019. GTSM M2 is up to about 1.5 times
+    FES2014 on the north edge.
+  - GTSM surge at the boundary points for each storm;
+  - ERA5 pressure and wind at each storm peak, plus area-mean wind and pressure;
+  - Scheldt discharge 2018–2023 with the storm windows marked.
+- **Map** (`zeeland.analysis.webmap`, `reports/dashboard/map.html`). Leaflet 1.9.4,
+  vendored.
+  - Layers: bed level and its source, model domain and open boundary, boundary forcing
+    points, and gauges coloured by the skill of a chosen run.
+  - Water level animation on the full grid: one day, 13 July 2021 (spring tide), every 10
+    minutes.
+  - Basemap: PDOK BRT-Achtergrondkaart. OpenStreetMap needs the folder served over http.
+- **Dashboard** (`zeeland.analysis.dashboard`, `reports/dashboard/index.html`). Jinja2
+  template with plotly.js basic 2.35.2 vendored. All numbers are precomputed into
+  `dashboard_data.js`, and the page opens from disk. Pages:
+  - Overview: runs table with headline skill; sort and filter.
+  - Model setup: setup figure, grid statistics, boundary points.
+  - Stations: gauge map; time series with up to 4 runs overlaid, one panel per period.
+  - Tidal constituents: M2, S2 or M4, per run.
+  - Skill: sortable table, skill map, run comparison against the target bands, and a Storms
+    section (event and gauge: storm skill table and figure).
+  - Fields: four snapshots, plus the map with the animation.
+  - Provenance: per run, with "Copy as JSON", plus the decision log.
+
+  `--single-file` writes a copy with everything inlined except the map. The whole folder
+  is 64 MB, against the spec limit of about 100 MB (the four animations take most of it).
+- **Field runs** (run locally with `--no-write`, not stored in the master; map output every
+  10 minutes with velocity, `storevel = 1`; eWaterCycle check passed for all):
+  - `campaigns/field_2021.yaml`: 12–14 July 2021, tide only, Manning 0.030
+    (`run_20261203_001`, 3.5 min).
+  - `campaigns/field_storms_2020_2023.yaml`: the storm forcing of the Phase 5 storm runs, 2
+    days of spin-up + 2 days around each peak (`run_20261203_011`–`013`, 9–11 min each,
+    about 2.6 GB of map output each).
+- **Automatic rebuild:** `scripts/run_campaign.py` rebuilds the dashboard after storing runs,
+  both at the end of a campaign and after `--store` (decision log).
+
+## Spec figure set (section 9)
+
+| Figure | Status |
+| --- | --- |
+| Gauge time series | Done: spring-neap window and a 3-day window around the highest observed level for every run; storm window per event and gauge (`figures --storm <event>`: water level of observed, storm run and tide-only twin, plus observed vs model surge) for Ciara, Corrie and Pia. |
+| Constituent comparison | Done (hatyan, nodal factors on, same times for model and observations). |
+| Skill table | Done (CSV and Markdown, plus a sortable table in the dashboard). |
+| Skill map | Done, on the model domain (matplotlib). No cartopy/contextily basemap: the domain outline is clearer and needs no tiles. |
+| Field maps | Done: water level and depth-averaged velocity at the four moments, for the tidal day and each storm (high water = the storm peak); the Fields page selects the field run. |
+| Animation | Frame animations on the map (no MP4: decision log), chosen in the map sidebar: one tidal day (13 Jul 2021) and two days around each storm peak (Ciara 9-10 Feb 2020, Corrie 31 Jan-1 Feb 2022, Pia 21-22 Dec 2023), every 10 min. Each has its own colour scale (storms up to +4 m NAP). For sharing: `figures --gif runs/<run_id>` writes a light GIF per storm (96 frames every 30 min, 704 × 558 px, about 1 MB each: Ciara 1.09 MB, Corrie 1.00 MB, Pia 0.87 MB). |
+| Model setup figure | Done. The Oosterscheldekering is not drawn: it is not represented in the SFINCS grid. |
+
+## Acceptance checks
+
+| Check | Result |
+| --- | --- |
+| All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 18 runs, the comparison, the field maps, the storm table and the storm figures (about 4 min). |
+| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 23 files (18 runs, 1 comparison, 1 field run, 3 storm events). |
+| Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Partly checked**: every page was rendered from `file://` in headless Firefox and screenshotted. Not checked: Chrome, the browser console, and the network actually switched off. The map's basemap tiles need the network; all data layers are local. |
+| Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for the 18 runs. Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
+| Storing a new run updates the dashboard without manual steps | **Implemented, not yet exercised**: the rebuild runs after the next stored campaign or `--store`. |
+
+## Findings
+
+- **Tide too small at the boundary.** Validation (Jul–Aug 2021) meets the M2 targets at 0 of
+  9 gauges. Calibration meets them at 1 of 9. Phase errors are mostly within 10°, but the
+  tide is 24–40 cm too small at most gauges. RMSE at Vlissingen is 0.34 m and at Hansweert
+  0.36 m (target 0.15 m). This is visible on the Stations, Constituents and Skill pages.
+- **Wet cells at low tide near Saeftinghe.** A few cells hold high water while the rest of the
+  estuary is at low tide. This is probably water trapped in low ground behind higher land in
+  the 200 m grid. Not investigated.
+- **Wrong boundary in provenance.** `provenance()` recorded "GTSM total water level" as the
+  boundary for every run. The text was hard-coded in Phase 4. All campaign runs since then
+  were tide-only (FES2014 plus GTSM mean level). Fixed for new runs: `write_case` writes
+  `boundary.txt` into the case and provenance reads it. The 11 campaign runs already stored in
+  the master (`run_20261201_004/005/015–018`, `run_20261202_001–005`) were corrected on the
+  owner's request with `scripts/fix_run_boundary.py`: attributes only, a dated note per run,
+  a line in the master history, and the /stations checksum unchanged.
+
+## Open items
+
+- Check the dashboard in Chrome with the network off and the console open.
+- When D-Flow FM replaces SFINCS: rerun the field run and the campaigns. Figures and dashboard
+  need no change, because they read only the master and the run folders.

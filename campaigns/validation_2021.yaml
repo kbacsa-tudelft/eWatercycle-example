@@ -1,0 +1,14 @@
+# Spec section 8 validation: independent period, no tuning. Uniform Manning 0.030 from
+# calibration_2019 + calibration_2019_b (decision log). Jul-Aug 2021 is the only two-month
+# window of 2021 with data at all nine validation gauges (Brouwershavense Gat has none in
+# Mar-May and Nov-Dec 2021). Tide-only boundary, 3-day spin-up.
+name: validation_2021
+cpus_per_run: 4
+defaults:
+  start: "2021-06-28"
+  end: "2021-09-01"
+  boundary: tide
+  spinup_days: 3
+  parameters: {dtmapout: 86400}
+runs:
+  - {label: n0.030 validation, parameters: {manning: 0.030}}

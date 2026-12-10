@@ -52,6 +52,19 @@ async def _walk(sftp: asyncssh.SFTPClient, path: str) -> list[str]:
     return sorted(files)
 
 
+# Download order: the main constituents first, so a partial download is already useful for
+# comparing amplitudes; the model only uses a complete set (see tide.boundary_constituents).
+PRIORITY = ["m2", "s2", "n2", "k2", "k1", "o1", "p1", "q1", "m4", "ms4", "mn4", "2n2", "mu2",
+            "nu2", "l2", "t2"]  # fmt: skip
+BLOCK = 262_144  # SFTP read size and requests in flight: about 3.5x the asyncssh defaults here
+REQUESTS = 64
+
+
+def _priority(path: str) -> tuple:
+    name = posixpath.basename(path).split("_")[0].lower()
+    return (PRIORITY.index(name) if name in PRIORITY else len(PRIORITY), path)
+
+
 async def _run(
     version: str, root: str, list_only: bool, out: Path, cred: dict[str, str]
 ) -> list[str]:
@@ -64,7 +77,7 @@ async def _run(
         known_hosts=None,
     ) as conn:
         async with conn.start_sftp_client() as sftp:
-            files = await _walk(sftp, remote)
+            files = sorted(await _walk(sftp, remote), key=_priority)
             if list_only:
                 return files
             for f in files:
@@ -73,7 +86,7 @@ async def _run(
                     log.info("skip %s (unchanged)", local.name)
                     continue
                 local.parent.mkdir(parents=True, exist_ok=True)
-                await sftp.get(f, str(local))
+                await sftp.get(f, str(local), block_size=BLOCK, max_requests=REQUESTS)
                 record(local)
                 log.info("wrote %s", local.relative_to(out))
             return files

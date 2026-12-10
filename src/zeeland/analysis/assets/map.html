@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeeland Model Map</title>
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.min.css">
+<style>
+  :root { --surface:#ffffff; --plane:#f9f9f9; --ink:#191919; --ink-2:#666666; --rule:#e6e6e6; }
+  html, body { height:100%; margin:0; background:var(--plane); color:var(--ink);
+    font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { display:flex; height:100%; }
+  #side { width:300px; flex:none; overflow:auto; padding:14px 16px; background:var(--surface);
+    border-right:1px solid var(--rule); box-sizing:border-box; }
+  #map { flex:1; }
+  h1 { font-size:16px; margin:0 0 4px; }
+  .sub { color:var(--ink-2); font-size:12px; margin-bottom:12px; }
+  label { display:block; font-size:12px; color:var(--ink-2); margin:10px 0 3px; }
+  select { width:100%; padding:4px; font:inherit; }
+  .legend { margin-top:14px; font-size:12px; }
+  .legend h2 { font-size:12px; font-weight:600; margin:12px 0 4px; }
+  .bar { height:10px; border-radius:2px; }
+  .ticks { position:relative; height:14px; color:var(--ink-2); font-size:11px; }
+  .ticks span { position:absolute; transform:translateX(-50%); }
+  .cls { display:flex; align-items:center; gap:6px; margin:2px 0; }
+  .sw { width:12px; height:12px; border-radius:2px; flex:none; }
+  .popup table { border-collapse:collapse; font-size:12px; }
+  .popup td { padding:1px 6px 1px 0; } .popup td.v { text-align:right; font-variant-numeric:tabular-nums; }
+  .popup img { width:360px; display:block; margin-top:6px; }
+  #field { margin-top:14px; padding-top:10px; border-top:1px solid var(--rule); }
+  #field .row { display:flex; gap:8px; align-items:center; }
+  #field input[type=range] { flex:1; }
+  #field button { font:inherit; padding:2px 10px; }
+  #ftime { font-variant-numeric:tabular-nums; font-size:12px; margin-top:4px; }
+  .note { color:var(--ink-2); font-size:11px; margin-top:14px; }
+  @media (max-width: 700px) { #wrap { flex-direction:column; } #side { width:100%; height:auto;
+    max-height:40%; border-right:none; border-bottom:1px solid var(--rule); } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="side">
+    <h1>Zeeland tidal model</h1>
+    <div class="sub">Master __VERSION__ · levels m NAP · times UTC</div>
+    <label for="run">Run for gauge skill</label>
+    <select id="run"></select>
+    <label for="metric">Colour gauges by</label>
+    <select id="metric">
+      <option value="M2_amp_err_m">M2 amplitude error (model - observed)</option>
+      <option value="M2_phase_err_deg">M2 phase error (model - observed)</option>
+      <option value="rmse_m">Water level RMSE</option>
+    </select>
+    <div id="period" class="sub" style="margin-top:6px"></div>
+    <div id="field" hidden>
+      <h1 style="font-size:14px">Water level on the model grid</h1>
+      <label for="fsel">Animation</label>
+      <select id="fsel"></select>
+      <div class="sub" id="fsub" style="margin-top:6px"></div>
+      <div class="row"><button id="play">Play</button><input type="range" id="slider" min="0" value="0"></div>
+      <div id="ftime"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="note">Layers: use the control at the top right of the map. Click a gauge or
+      boundary point for details. Basemaps need internet; all data layers are local.
+      The BRT basemap covers the Netherlands only. For OpenStreetMap, serve this folder:
+      <code>python -m http.server -d reports/dashboard</code> and open
+      <code>http://localhost:8000/map.html</code>.</div>
+  </div>
+  <div id="map"></div>
+</div>
+<script src="vendor/leaflet-1.9.4/leaflet.min.js"></script>
+<script src="map_data.js"></script>
+<script>
+const D = window.MAPDATA;
+const map = L.map("map", { preferCanvas: true }).setView([51.55, 3.75], 10);
+L.control.scale({ imperial: false }).addTo(map);
+// Panes: water level animation above the static rasters, points above everything.
+map.createPane("field").style.zIndex = 405;
+map.createPane("points").style.zIndex = 450;
+const pts = L.canvas({ pane: "points" });
+// Basemaps. PDOK BRT-Achtergrondkaart (Dutch government, CC BY 4.0) is the default: it works
+// from a page opened from disk. It covers the Netherlands only. OpenStreetMap's tile servers
+// require a Referer header, which file:// pages do not send; serve the folder over http (see
+// the note in the sidebar) to use it.
+const pdok = (style) => L.tileLayer(
+  `https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/${style}/EPSG:3857/{z}/{x}/{y}.png`,
+  { maxZoom: 19, attribution: "Kaartgegevens &copy; Kadaster (BRT-Achtergrondkaart, CC BY 4.0)" });
+const brtGrey = pdok("grijs"), brt = pdok("standaard");
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18,
+  attribution: "&copy; OpenStreetMap contributors",
+  referrerPolicy: "strict-origin-when-cross-origin" });
+const blank = L.layerGroup();
+brtGrey.addTo(map);
+
+const img = (k, op) => L.imageOverlay(D.rasters[k].image, D.rasters[k].bounds, { opacity: op });
+const bed = img("bed_level", 0.85), src = img("bed_source", 0.7), dom = img("domain", 0.9);
+bed.addTo(map);
+
+const fmt = (v, d) => (v === null || v === undefined) ? "n/a" : v.toFixed(d);
+const bnd = L.layerGroup(D.boundary.map(p => L.circleMarker([p.lat, p.lon], { renderer: pts, radius: 6,
+  color: "#191919", weight: 1, fillColor: "#f47230", fillOpacity: 1 }).bindPopup(
+  `<div class="popup"><b>Boundary point ${p.id}</b><table>
+   <tr><td>FES2014 M2</td><td class="v">${fmt(p.M2_amp_m, 3)} m / ${fmt(p.M2_phase_deg, 1)}°</td></tr>
+   <tr><td>FES2014 S2</td><td class="v">${fmt(p.S2_amp_m, 3)} m / ${fmt(p.S2_phase_deg, 1)}°</td></tr>
+   <tr><td>Mean level (GTSM 2018-2023)</td><td class="v">${fmt(p.mean_level_m, 3)} m NAP</td></tr>
+   <tr><td>Nearest GTSM point</td><td class="v">${fmt(p.gtsm_distance_km, 1)} km</td></tr>
+   </table></div>`))).addTo(map);
+
+// Gauge colours: diverging (blue = model low/early, orange = model high/late), or sequential.
+const DIV = ["#1757ac", "#84b9f3", "#efefef", "#f9a77d", "#c24f12"];
+const SEQ = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"];
+const SCALE = { M2_amp_err_m: { ramp: DIV, min: -0.3, max: 0.3, unit: "cm", mult: 100 },
+  M2_phase_err_deg: { ramp: DIV, min: -30, max: 30, unit: "°", mult: 1 },
+  rmse_m: { ramp: SEQ, min: 0, max: 0.8, unit: "m", mult: 1 } };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function colour(ramp, t) {
+  t = Math.max(0, Math.min(1, t)) * (ramp.length - 1);
+  const i = Math.min(Math.floor(t), ramp.length - 2), f = t - i, a = hex(ramp[i]), b = hex(ramp[i + 1]);
+  return "rgb(" + a.map((x, k) => Math.round(x + f * (b[k] - x))).join(",") + ")";
+}
+const gaugeLayer = L.layerGroup().addTo(map);
+function drawGauges() {
+  gaugeLayer.clearLayers();
+  const run = D.runs[document.getElementById("run").value];
+  const metric = document.getElementById("metric").value, s = SCALE[metric];
+  document.getElementById("period").textContent = run ? run.label + " · " + run.period +
+    " (spin-up excluded)" : "No runs";
+  for (const g of D.gauges) {
+    const r = run && run.stations[g.id], v = r ? r[metric] : null;
+    const fill = (v === null || v === undefined) ? "#ffffff" : colour(s.ramp, (v - s.min) / (s.max - s.min));
+    const rows = r ? `
+      <tr><td>RMSE</td><td class="v">${fmt(r.rmse_m, 2)} m</td></tr>
+      <tr><td>Bias</td><td class="v">${fmt(r.bias_m, 2)} m</td></tr>
+      <tr><td>M2 observed</td><td class="v">${fmt(r.M2_amp_obs_m, 2)} m / ${fmt(r.M2_phase_obs_deg, 0)}°</td></tr>
+      <tr><td>M2 model</td><td class="v">${fmt(r.M2_amp_model_m, 2)} m / ${fmt(r.M2_phase_model_deg, 0)}°</td></tr>
+      <tr><td>M2 error</td><td class="v">${fmt(r.M2_amp_err_m * 100, 0)} cm / ${fmt(r.M2_phase_err_deg, 0)}°</td></tr>
+      <tr><td>S2 error</td><td class="v">${fmt(r.S2_amp_err_m * 100, 0)} cm / ${fmt(r.S2_phase_err_deg, 0)}°</td></tr>
+      <tr><td>M4 error</td><td class="v">${fmt(r.M4_amp_err_m * 100, 0)} cm / ${fmt(r.M4_phase_err_deg, 0)}°</td></tr>` : "";
+    const fig = r && r.figure ? `<a href="${r.figure}" target="_blank"><img src="${r.figure}" alt="Time series ${g.name}"></a>` : "";
+    L.circleMarker([g.lat, g.lon], { renderer: pts, radius: 9, color: "#191919", weight: 1.5, fillColor: fill,
+      fillOpacity: 1 }).bindTooltip(g.name).bindPopup(
+      `<div class="popup"><b>${g.name}</b><table>${rows}</table>${fig}</div>`, { maxWidth: 400 })
+      .addTo(gaugeLayer);
+  }
+  legend(metric);
+}
+function bar(stops) { return `<div class="bar" style="background:linear-gradient(to right,${stops.join(",")})"></div>`; }
+function legend(metric) {
+  const s = SCALE[metric], t = [s.min, (s.min + s.max) / 2, s.max];
+  let h = `<h2>Gauges: ${document.getElementById("metric").selectedOptions[0].text} (${s.unit})</h2>` + bar(s.ramp) +
+    `<div class="ticks">${t.map((v, i) => `<span style="left:${i * 50}%">${(v * s.mult).toFixed(0)}</span>`).join("")}</div>`;
+  const b = D.rasters.bed_level.legend;
+  h += `<h2>Bed level (m NAP)</h2><div class="bar" style="background:linear-gradient(to right,${b.stops.map((c, i) => c + " " + b.stop_pos[i] + "%").join(",")})"></div>
+    <div class="ticks">${b.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>`;
+  for (const [k, title] of [["bed_source", "Bed level source"], ["domain", "Model domain"]])
+    h += `<h2>${title}</h2>` + D.rasters[k].classes.map(c => `<div class="cls"><span class="sw" style="background:${c.color}"></span>${c.label}</div>`).join("");
+  if (FIELD) { const f = FIELD.legend;
+    h += `<h2>Water level (m NAP), animation</h2><div class="bar" style="background:linear-gradient(to right,${f.stops.map((c, i) => c + " " + f.stop_pos[i] + "%").join(",")})"></div>
+    <div class="ticks">${f.ticks.map(x => `<span style="left:${x.pos}%">${x.value}</span>`).join("")}</div>
+    <div class="note" style="margin-top:2px">Cells with less than ${FIELD.dry_m * 100} cm of water are transparent (dry). The scale follows the selected animation.</div>`; }
+  h += `<h2>Points</h2><div class="cls"><span class="sw" style="background:#f47230;border-radius:50%"></span>Boundary forcing points</div>`;
+  document.getElementById("legend").innerHTML = h;
+}
+let FIELD = D.fields.length ? D.fields[0] : null;
+const sel = document.getElementById("run");
+for (const [id, r] of Object.entries(D.runs)) sel.add(new Option(r.label, id));
+sel.value = D.default_run || sel.value;
+sel.onchange = document.getElementById("metric").onchange = drawGauges;
+drawGauges();
+// Water level animations (tidal day, storms): one image per map output time, preloaded for the
+// selected animation and swapped on one overlay.
+const overlays = {};
+if (D.fields.length) {
+  const slider = document.getElementById("slider"), btn = document.getElementById("play");
+  const fsel = document.getElementById("fsel");
+  D.fields.forEach((F, i) => fsel.add(new Option(`${F.label} (${F.frames[0].time.slice(0, 10)})`, i)));
+  const wl = L.imageOverlay(FIELD.frames[0].image, FIELD.bounds, { opacity: 0.9, pane: "field" }).addTo(map);
+  overlays["Water level (animated)"] = wl;
+  document.getElementById("field").hidden = false;
+  const show = i => { const fr = FIELD.frames; slider.value = i; wl.setUrl(fr[i].image);
+    document.getElementById("ftime").textContent = fr[i].time + " UTC"; };
+  const pick = () => { FIELD = D.fields[+fsel.value]; const fr = FIELD.frames;
+    fr.forEach(f => { new Image().src = f.image; });
+    document.getElementById("fsub").textContent = `${FIELD.run_id}, every ` +
+      `${Math.round((Date.parse(fr[1].time) - Date.parse(fr[0].time)) / 60000)} min, ${FIELD.forcing}`;
+    slider.max = fr.length - 1; show(0); legend(document.getElementById("metric").value); };
+  let timer = null;
+  btn.onclick = () => { if (timer) { clearInterval(timer); timer = null; btn.textContent = "Play"; }
+    else { timer = setInterval(() => show((+slider.value + 1) % FIELD.frames.length), 150); btn.textContent = "Pause"; } };
+  slider.oninput = () => show(+slider.value);
+  fsel.onchange = pick;
+  pick();
+}
+L.control.layers({ "BRT-Achtergrondkaart grey (NL)": brtGrey,
+  "BRT-Achtergrondkaart (NL)": brt, "OpenStreetMap (needs http)": osm, "No basemap": blank }, {
+  "Bed level (m NAP)": bed, "Bed level source": src, "Model domain and open boundary": dom,
+  ...overlays, "Boundary forcing points": bnd, "Validation gauges": gaugeLayer }, { collapsed: false }).addTo(map);
+map.fitBounds(D.rasters.domain.bounds);
+</script>
+</body>
+</html>

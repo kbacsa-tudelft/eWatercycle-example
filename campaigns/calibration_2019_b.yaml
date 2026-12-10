@@ -1,0 +1,16 @@
+# Spec section 8 calibration, step 1 continued: uniform Manning above 0.024, where the M2 cost
+# (zeeland.analysis.harmonics.m2_cost) was still falling in calibration_2019 (0.018-0.024).
+# Same window, boundary and output as calibration_2019. Runs on the VM, one wave of 4.
+name: calibration_2019_b
+cpus_per_run: 4
+defaults:
+  start: "2019-02-26"
+  end: "2019-05-01"
+  boundary: tide
+  spinup_days: 3
+  parameters: {dtmapout: 86400}
+runs:
+  - {label: n0.026, parameters: {manning: 0.026}}
+  - {label: n0.028, parameters: {manning: 0.028}}
+  - {label: n0.030, parameters: {manning: 0.030}}
+  - {label: n0.032, parameters: {manning: 0.032}}

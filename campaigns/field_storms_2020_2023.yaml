@@ -1,0 +1,17 @@
+# Storm fields for the Phase 6 animations: the storm forcing of campaigns/storms_2020_2023.yaml
+# (tide_surge boundary, ERA5 wind and pressure, Scheldt discharge, Manning 0.030) with map
+# output every 10 min incl. velocity, for 2 days around each Vlissingen peak after a 2-day
+# spin-up (spin-up test: gauges within 1 cm after 0.9 days). Run locally with --no-write; the
+# map output (about 2.6 GB per run) stays in the run folder.
+name: field_storms_2020_2023
+cpus_per_run: 4
+defaults:
+  spinup_days: 2
+  boundary: tide_surge
+  meteo: true
+  discharge: true
+  parameters: {manning: 0.030, dtmapout: 600, storevel: 1}
+runs:
+  - {label: ciara field, event: ciara_2020, start: "2020-02-07", end: "2020-02-11"}  # peak 10 Feb 14:40
+  - {label: corrie field, event: corrie_2022, start: "2022-01-29", end: "2022-02-02"}  # peak 31 Jan 13:40
+  - {label: pia field, event: pia_2023, start: "2023-12-19", end: "2023-12-23"}  # peak 21 Dec 21:50

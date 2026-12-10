@@ -1,0 +1,17 @@
+# Trial of FES2022 as the boundary tide (owner request 2026-12-04), against FES2014 on the same
+# window: one spring-neap cycle of the calibration period, 1-17 Mar 2019, after 3 days of
+# spin-up; tide only. Manning 0.030 (calibrated with FES2014) and 0.026 (in case a larger
+# FES2022 tide moves the optimum). Compare with run_20261202_003 (FES2014, 0.030) on the same
+# window: scripts/compare_tide_models.py.
+name: fes2022_trial_2019
+cpus_per_run: 4
+defaults:
+  start: "2019-02-26"
+  end: "2019-03-18"
+  spinup_days: 3
+  boundary: tide
+  tide_model: fes2022
+  parameters: {dtmapout: 86400}
+runs:
+  - {label: n0.030 fes2022, parameters: {manning: 0.030}}
+  - {label: n0.026 fes2022, parameters: {manning: 0.026}}

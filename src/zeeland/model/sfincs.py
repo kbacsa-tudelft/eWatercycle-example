@@ -2,7 +2,8 @@
 
 SFINCS stands in for D-Flow FM until a Deltares build is available (see decision log). The case
 uses the regular 200 m domain grid (data/model/domain/domain_200m.nc) and is forced at the open
-boundary by the master `/boundary` water levels (GTSM total water level, m NAP).
+boundary from the master `/boundary` group, either tide only (`boundary: tide`, FES2014 tide on
+the point's mean level, see zeeland.model.tide) or total water level (`boundary: total`, GTSM).
 
 Usage: python -m zeeland.model.sfincs --start 2019-03-01 --days 7 --case runs/sfincs_case
 The case is run through eWaterCycle with `zeeland.model.sfincs_run`.
@@ -17,8 +18,10 @@ import xarray as xr
 from pyproj import Transformer
 
 from zeeland.ingest.common import REPO_ROOT
-from zeeland.master.io import forcing_window, validation_stations
+from zeeland.master.io import forcing_window, open_master, validation_stations
 from zeeland.model.bathymetry import load_config
+from zeeland.model.meteo import meteo_grid, meteo_on_grid, write_discharge, write_meteo
+from zeeland.model.tide import boundary_constituents, gtsm_surge, tide_only_levels
 
 DOMAIN = REPO_ROOT / "data" / "model" / "domain" / "domain_200m.nc"
 
@@ -74,6 +77,18 @@ def obs_points(domain: xr.Dataset, x, y, max_bed: float) -> tuple[np.ndarray, np
     return cx[i], cy[i]
 
 
+# Which sea boundary a case was written with, read back for the run provenance.
+BOUNDARY_FILE = "boundary.txt"
+BOUNDARY_TEXT = {
+    "tide": "tide only: FES2014 tide (hatyan prediction, nodal factors) at the master /boundary "
+    "points + their mean GTSM water level 2018-2023, m NAP",
+    "tide_surge": "tide + surge: FES2014 tide (hatyan prediction, nodal factors) at the master "
+    "/boundary points + their mean GTSM water level 2018-2023 + GTSM non-tidal residual (GTSM "
+    "total minus its own hatyan tide over the year), m NAP",
+    "total": "master /boundary water_level (GTSM total water level, m NAP)",
+}
+
+
 def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> dict:
     """Write a SFINCS case for [start, end) into `case`. Returns the sfincs.inp keywords."""
     case.mkdir(parents=True, exist_ok=True)
@@ -83,8 +98,26 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     np.savetxt(case / "sfincs.dep", bed, fmt="%.3f")
     np.savetxt(case / "sfincs.msk", mask, fmt="%d")
 
-    forcing = forcing_window(start, end)
-    points, wl = boundary_series(forcing["boundary"].to_dataset(), crs)
+    window = forcing_window(start, end)
+    forcing = window["boundary"].to_dataset()
+    points, wl = boundary_series(forcing, crs)
+    kind = sfincs_cfg["boundary"]
+    tide_model = sfincs_cfg.get("tide_model", "fes2014")
+    if kind in ("tide", "tide_surge"):
+        full = open_master()["boundary"].to_dataset()
+        tide = boundary_constituents(tide_model, full)
+        forcing = forcing.drop_vars(["tide_amplitude", "tide_phase", "constituent"]).assign(
+            tide_amplitude=tide["tide_amplitude"], tide_phase=tide["tide_phase"]
+        )
+        mean_level = full["water_level"].mean("time").load()
+        wl = tide_only_levels(forcing, mean_level, start, end)
+        if kind == "tide_surge":
+            wl = wl + gtsm_surge(full, start, end)
+            wl.attrs = {"long_name": "mean level + FES2014 tide + GTSM surge", "units": "m"}
+    elif kind != "total":
+        raise ValueError(f"sfincs.boundary must be tide, tide_surge or total: {kind!r}")
+    if np.isnan(wl.values).any():
+        raise ValueError("boundary water level has gaps in the run window")
     np.savetxt(case / "sfincs.bnd", points, fmt="%.1f")
     tref = pd.Timestamp(start)
     seconds = (pd.DatetimeIndex(wl["time"].values) - tref).total_seconds().to_numpy()
@@ -113,7 +146,21 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
         "obsfile": "sfincs.obs",
         **sfincs_cfg["parameters"],
     }
+    if sfincs_cfg.get("meteo"):
+        gx, gy = meteo_grid(domain["x"].values[domain["active"].any("y").values],
+                            domain["y"].values[domain["active"].any("x").values])  # fmt: skip
+        # one hour past the end so the hourly forcing covers the last model time
+        meteo = (
+            open_master()["meteo"]
+            .to_dataset()
+            .sel(time=slice(tref, pd.Timestamp(end) + pd.Timedelta("1h")))
+        )
+        inp |= write_meteo(meteo_on_grid(meteo, gx, gy, crs), case, tref)
+    if sfincs_cfg.get("discharge"):
+        inp |= write_discharge(window["discharge"].to_dataset(), domain, case, tref, end)
     (case / "sfincs.inp").write_text("".join(f"{k:<16}= {v}\n" for k, v in inp.items()))
+    text = BOUNDARY_TEXT[kind].replace("FES2014", tide_model.upper())
+    (case / BOUNDARY_FILE).write_text(text + "\n")
     return inp
 
 
