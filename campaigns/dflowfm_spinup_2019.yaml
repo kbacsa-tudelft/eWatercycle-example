@@ -1,0 +1,10 @@
+# Spec section 8 spin-up test for D-Flow FM (as campaigns/spinup_2019.yaml for SFINCS): tide only,
+# two runs ending together, one started 3 days earlier; where they agree (< 1 cm) the model has
+# forgotten its initial state. Sea boundary set live through BMI (REALTIME), 5 substeps (Stage C).
+name: dflowfm_spinup_2019
+cpus_per_run: 4
+defaults: {model: dflowfm, end: "2019-03-09", boundary: tide, spinup_days: 3, map_interval: 0, substeps: 5,
+           parameters: {manning: 0.024}}
+runs:
+  - {label: dfm start_0226, start: "2019-02-26"}
+  - {label: dfm start_0301, start: "2019-03-01"}

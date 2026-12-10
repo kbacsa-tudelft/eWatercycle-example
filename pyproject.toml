@@ -29,3 +29,4 @@ addopts = "-m 'not slow'"
 
 [project.entry-points."ewatercycle.models"]
 Sfincs = "zeeland.plugin.sfincs:Sfincs"
+DflowFM = "zeeland.plugin.dflowfm:DflowFM"

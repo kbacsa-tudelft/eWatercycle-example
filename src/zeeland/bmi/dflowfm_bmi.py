@@ -213,6 +213,13 @@ class DflowfmBmi(Bmi):
         if "/" in name:  # compound field, e.g. gates/<id>/door_height
             var, item, field = name.split("/")
             value = np.ascontiguousarray(src, dtype=np.float64).reshape(-1)[:1]
+            # D-Flow's set_compound_field only reassigns a local pointer for structures in the
+            # network (DIMRset_2027.01), so write through the pointer get_var returns instead.
+            ptr = ctypes.c_void_p()
+            self._lib.get_var(_c(f"{var}/{item}/{field.lower()}"), ctypes.byref(ptr))
+            if ptr.value:
+                ctypes.c_double.from_address(ptr.value).value = float(value[0])
+                return
             self._lib.set_compound_field(
                 _c(var), _c(item), _c(field), value.ctypes.data_as(ctypes.c_void_p)
             )

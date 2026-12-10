@@ -1,21 +1,30 @@
-"""D-Flow FM case for the Zeeland model from the grid and the master dataset (Phase 4, Stage A).
+"""D-Flow FM case for the Zeeland model from the grid and the master dataset (Phases 4 and 5).
 
 Inputs written into the case folder:
 - `zeeland_net.nc`: grid and node bed levels from `zeeland.model.mesh`.
-- `sea.pli` / `sea.bc`: water level boundary. The 16 master `/boundary` points (GTSM total
-  water level, m NAP) are snapped onto the open edges of the grid (west x = xmin, north
-  y = ymax) and given as time series. Time steps where any point is missing are left out;
-  D-Flow FM interpolates linearly across them (at most 1 h, as for SFINCS).
+- `sea.pli` / `sea.bc`: water level boundary at the 16 master `/boundary` points, snapped onto
+  the open edges of the grid (west x = xmin, north y = ymax), as time series. `levels` is
+  `total` (GTSM total water level), `tide` (mean level + FES tide) or `tide_surge` (+ GTSM
+  surge), as for SFINCS (`zeeland.model.tide.sea_levels`); `boundary.txt` records it. For
+  `total`, time steps where any point is missing are left out; D-Flow FM interpolates linearly
+  across them (at most 1 h).
+  `boundary="constant"` writes a placeholder series of 0 m instead (Stage B test).
+  `boundary="realtime"` writes `forcingFile = REALTIME` and no series: the caller sets `zbndz`
+  through BMI (D-Flow FM then leaves `zbndz` alone; see `boundary_weights`). The levels go to
+  `sea_levels.nc` (time x bnd_point) for the caller (`zeeland.model.dflowfm_run`).
+- `meteo.nc` (`meteo=True`): ERA5 wind and pressure from master `/meteo` on a 10 km RD grid
+  (`zeeland.model.meteo.meteo_on_grid`, wind turned to RD axes), quantity
+  `airpressure_windx_windy`. No pressure correction at the boundary (`PavBnd` off): the GTSM
+  boundary levels already contain the inverse barometer effect.
 - `scheldt.bc`: Scheldt discharge from master `/discharge` (Schelle, daily), as a lateral
   inflow at the grid cell nearest `scheldt_lateral_xy` (the grid ends at Doel; decision log).
 - `zeeland_obs.xyn`: every validation gauge at the centre of the nearest cell whose bed is
   below `obs_max_bed` (spec: nearest wet cell).
 - `barrier_dam.pli` / `barrier_structures.ini`: the Oosterscheldekering (`barrier()`), when
   `barrier` is set in the config.
-- `zeeland.mdu`: written with HYDROLIB-core. Uniform Manning, CFL-limited time step, history
-  every 10 min, map every 30 min, `BedlevType = 3`. Wetting and drying is always on in
-  D-Flow FM.
-Not yet included: ERA5 meteo (see reports/phase-4.md).
+- `zeeland.mdu`: written with HYDROLIB-core. Uniform Manning (config, or `manning`),
+  CFL-limited time step, history every 10 min, map every 30 min (or `map_interval`; 0 = none),
+  `BedlevType = 3`. Wetting and drying is always on in D-Flow FM.
 
 Usage:
     python -m zeeland.model.dflowfm --start 2019-03-01 --days 8 --case runs/dflowfm_stageA [--run]
@@ -33,6 +42,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import xarray as xr
 import xugrid as xu
 import yaml
 from hydrolib.core.dflowfm import (
@@ -40,7 +50,7 @@ from hydrolib.core.dflowfm import (
     ExtModel,
     FMModel,
     ForcingModel,
-    Gate,
+    GeneralStructure,
     Lateral,
     PolyFile,
     StructureModel,
@@ -54,12 +64,25 @@ from zeeland.ingest.common import REPO_ROOT, source_dir
 from zeeland.master.io import forcing_window, validation_stations
 from zeeland.model.bathymetry import load_config
 from zeeland.model.mesh import NET_FILE
-from zeeland.model.sfincs import boundary_series
+from zeeland.model.meteo import meteo_grid, meteo_on_grid
+from zeeland.model.sfincs import BOUNDARY_FILE, boundary_series
+from zeeland.model.tide import BOUNDARY_TEXT, sea_levels
 
 log = logging.getLogger(__name__)
 
 IMAGE_FILE = REPO_ROOT / "environment" / "dflowfm.image"
 MDU = "zeeland.mdu"
+SEA_LEVELS = "sea_levels.nc"
+METEO = "meteo.nc"
+METEO_BLOCK = """
+[Meteo]
+quantity            = airpressure_windx_windy
+forcingFile         = meteo.nc
+forcingFileType     = netcdf
+interpolationMethod = linearSpaceTime
+"""
+OPEN_WIDTH = 1e10  # m: 'unlimited' approach width / depth of the barrier general structures
+BEAM_HEIGHT = 4.8  # m, bottom to top of the upper beam of the Oosterscheldekering
 
 
 def image() -> str:
@@ -119,9 +142,9 @@ def polyfile(lines: dict[str, np.ndarray]) -> PolyFile:
     )
 
 
-def barrier(crs: str) -> tuple[dict[str, np.ndarray], list[Gate]]:
+def barrier(crs: str) -> tuple[dict[str, np.ndarray], list[GeneralStructure]]:
     """Oosterscheldekering, open: thin dams along the barrier axis outside the three openings,
-    and one gate structure per opening.
+    and one general structure (gate) per opening.
 
     Geometry from OpenStreetMap (`zeeland.ingest.osm_barrier`): each opening spans the gate
     end points projected onto the axis (the N57 road on the barrier). Values from
@@ -130,8 +153,14 @@ def barrier(crs: str) -> tuple[dict[str, np.ndarray], list[Gate]]:
     - sill level = -(gross flow area below NAP) / (62 x 39.5 m) = -7.17 m NAP for all
       openings, because per-opening sill levels are not published;
     - open gate: lower edge at the bottom of the upper beam (Hammen +0.8, others +1.0 m NAP),
-      gate height up to the top of the beam (4.8 m). No horizontal opening between doors, so
-      all flow passes between sill and beam.
+      top of the beam 4.8 m higher. Gate height = top of the beam - sill, so a gate lowered onto
+      the sill (closed, through BMI) blocks the opening up to the top of the beam, as door and
+      beam do together; when open its upper edge lies above the beam, which is solid anyway.
+      No horizontal opening between doors, so all flow passes between sill and beam;
+    - written as `generalStructure` exactly as D-Flow FM converts a `gate`: crest width = flow
+      width, crest level = sill, approach widths and levels unlimited, flow coefficients 1.
+      Unlike a `gate`, a general structure can be set through BMI:
+      generalstructures/osk_<opening>/GateLowerEdgeLevel (Stage B).
     """
     raw = source_dir("structures")
     v = {k: x["value"] for k, x in yaml.safe_load((raw / "structures.yaml").read_text())
@@ -159,21 +188,26 @@ def barrier(crs: str) -> tuple[dict[str, np.ndarray], list[Gate]]:
         line = np.asarray(substring(axis, a, b).coords)
         beam = v["upper_beam_bottom_hammen" if name == "hammen" else
                  "upper_beam_bottom_roompot_schaar"]  # fmt: skip
+        width = v[f"gates_{name}"] * v["opening_width"]
+        level = round(sill, 2)
         gates.append(
-            Gate(
-                id=f"osk_{name}",
+            GeneralStructure(  # what D-Flow FM makes of a `gate` internally, but reachable
+                id=f"osk_{name}",  # through BMI as generalstructures/<id>/<field>
                 name=f"Oosterscheldekering {name}",
-                type="gate",
                 numcoordinates=len(line),
                 xcoordinates=line[:, 0].tolist(),
                 ycoordinates=line[:, 1].tolist(),
-                crestwidth=v[f"gates_{name}"] * v["opening_width"],
-                crestlevel=round(sill, 2),
+                # approach widths and levels unlimited, as D-Flow FM sets them for a `gate`
+                # (flow_init_structurecontrol: huge / -huge): the grid's widths and bed apply
+                upstream1width=OPEN_WIDTH, upstream2width=OPEN_WIDTH, crestwidth=width,
+                downstream1width=OPEN_WIDTH, downstream2width=OPEN_WIDTH,
+                upstream1level=-OPEN_WIDTH, upstream2level=-OPEN_WIDTH, crestlevel=level,
+                downstream1level=-OPEN_WIDTH, downstream2level=-OPEN_WIDTH,
                 gateloweredgelevel=beam,
-                gateheight=4.8,
+                gateheight=round(beam + BEAM_HEIGHT - level, 2),
                 gateopeningwidth=0.0,
             )
-        )
+        )  # fmt: skip
     return dams, gates
 
 
@@ -186,7 +220,68 @@ def obs_points(fx, fy, fz, x, y, max_bed: float) -> tuple[np.ndarray, np.ndarray
     return cx[i], cy[i]
 
 
-def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
+def boundary_weights(px, py, line: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Linear interpolation along a polyline: for each point, the two support points of the
+    nearest segment and the weight of the first (as D-Flow FM's EC module does along a .pli)."""
+    a, b = line[:-1], line[1:]
+    d = b - a
+    pts = np.column_stack([px, py])
+    t = np.clip((((pts[:, None, :] - a[None]) * d[None]).sum(-1)) / (d * d).sum(-1)[None], 0, 1)
+    near = a[None] + t[..., None] * d[None]
+    seg = np.argmin(((pts[:, None, :] - near) ** 2).sum(-1), axis=1)
+    tt = t[np.arange(len(pts)), seg]
+    return seg, seg + 1, 1.0 - tt
+
+
+def write_meteo(case: Path, ref: pd.Timestamp, end: pd.Timestamp, fx, fy, crs: str) -> Path:
+    """ERA5 wind and pressure on the RD meteo grid as D-Flow FM NetCDF meteo (CF)."""
+    from zeeland.master.io import open_master
+
+    gx, gy = meteo_grid(np.asarray(fx), np.asarray(fy))
+    meteo = open_master()["meteo"].to_dataset().sel(time=slice(ref, end + pd.Timedelta("1h")))
+    m = meteo_on_grid(meteo, gx, gy, crs).isel(y=slice(None, None, -1))  # y ascending
+    ds = xr.Dataset(
+        {
+            # names and standard names as D-Flow FM's EC module reads them; the wind components
+            # are along the RD x and y axes (the model axes), not true east and north
+            "msl": (("time", "y", "x"), m["barometric_pressure"].values,
+                    {"standard_name": "air_pressure", "units": "Pa"}),
+            "u10": (("time", "y", "x"), m["eastward_wind"].values,
+                    {"standard_name": "eastward_wind", "units": "m s-1",
+                     "comment": "along the RD x axis"}),
+            "v10": (("time", "y", "x"), m["northward_wind"].values,
+                    {"standard_name": "northward_wind", "units": "m s-1",
+                     "comment": "along the RD y axis"}),
+        },
+        coords={
+            "time": m["time"].values,
+            "x": ("x", m["x"].values, {"standard_name": "projection_x_coordinate", "units": "m",
+                                       "axis": "X"}),
+            "y": ("y", m["y"].values, {"standard_name": "projection_y_coordinate", "units": "m",
+                                       "axis": "Y"}),
+        },
+        attrs={"Conventions": "CF-1.8", "source": "ERA5 via master /meteo", "crs": crs},
+    )  # fmt: skip
+    enc = {"time": {"units": f"minutes since {ref:%Y-%m-%d %H:%M:%S}", "dtype": "float64"}}
+    path = case / METEO
+    ds.to_netcdf(path, encoding=enc)
+    return path
+
+
+def write_case(
+    case: Path,
+    start: str,
+    days: float,
+    cfg: dict,
+    boundary: str = "bc",
+    levels: str = "total",
+    tide_model: str = "fes2014",
+    meteo: bool = False,
+    manning: float | None = None,
+    map_interval: float | None = None,
+) -> Path:
+    if boundary not in ("bc", "constant", "realtime"):
+        raise ValueError(f"unknown boundary kind {boundary!r}")
     d = cfg["dflowfm"]["case"]
     case.mkdir(parents=True, exist_ok=True)
     ref = pd.Timestamp(start)
@@ -197,13 +292,17 @@ def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
 
     # Sea boundary
     forcing = forcing_window(str(ref), str(end + pd.Timedelta("1h")))
-    points, wl = boundary_series(forcing["boundary"].to_dataset(), cfg["crs"])
+    window = forcing["boundary"].to_dataset()
+    points, wl = boundary_series(window, cfg["crs"])
+    wl = sea_levels(levels, window, wl, str(ref), str(end + pd.Timedelta("1h")), tide_model)
+    wl = wl.transpose("time", "bnd_point")
     points = snap_to_edges(points, cfg["extent"], cfg["domain"]["open_boundary"])
     names = [f"sea_{i + 1:04d}" for i in range(len(points))]
     polyfile({"sea": points}).save(filepath=case / "sea.pli")
+    values = wl.values if boundary == "bc" else np.zeros_like(wl.values)
     sea_bc = ForcingModel(
         forcing=[
-            series_forcing(n, "waterlevelbnd", "m", ref, wl["time"].values, wl.values[:, i])
+            series_forcing(n, "waterlevelbnd", "m", ref, wl["time"].values, values[:, i])
             for i, n in enumerate(names)
         ]
     )
@@ -262,7 +361,7 @@ def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
     model.time.dtmax = float(d["dt_max"])
     model.numerics.cflmax = float(d["cfl_max"])
     model.physics.uniffricttype = 1  # Manning
-    model.physics.uniffrictcoef = float(d["manning"])
+    model.physics.uniffrictcoef = float(d["manning"] if manning is None else manning)
     model.external_forcing.extforcefilenew = ext
     if d.get("barrier"):
         dams, gates = barrier(cfg["crs"])
@@ -274,7 +373,7 @@ def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
         model.geometry.structurefile = [Path("barrier_structures.ini")]
     model.output.obsfile = [obs]
     model.output.hisinterval = [600.0]
-    model.output.mapinterval = [1800.0]
+    model.output.mapinterval = [float(1800.0 if map_interval is None else map_interval)]
     # Map output: single precision and only what the figures use (water level, depth, cell
     # velocity, time-step limiter). The full default set was 4 GB for 8 days.
     model.output.ncmapdataprecision = "single"
@@ -288,6 +387,23 @@ def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
     model.filepath = case / MDU
     model.save(recurse=False)
     ext.save(filepath=case / ext.filepath, recurse=True)
+    if boundary == "realtime":  # HYDROLIB-core only accepts existing files as forcingFile
+        ext_file = case / ext.filepath
+        text = ext_file.read_text()
+        old = next(ln for ln in text.splitlines() if ln.split("=")[-1].strip() == "sea.bc")
+        ext_file.write_text(text.replace(old, "forcingFile  = REALTIME", 1))
+        (case / "sea.bc").unlink()
+        levels_ds = wl.rename("water_level").to_dataset()
+        levels_ds.attrs = {"description": BOUNDARY_TEXT[levels], "units": "m NAP"}
+        levels_ds.to_netcdf(case / SEA_LEVELS)
+    if meteo:  # HYDROLIB-core resolves forcing files against the working directory: append
+        write_meteo(case, ref, end, fx, fy, cfg["crs"])
+        ext_file = case / ext.filepath
+        ext_file.write_text(ext_file.read_text().rstrip("\n") + "\n" + METEO_BLOCK)
+    text = BOUNDARY_TEXT[levels].replace("FES2014", tide_model.upper())
+    if boundary == "realtime":
+        text += "; set through BMI (zbndz, forcingFile = REALTIME)"
+    (case / BOUNDARY_FILE).write_text(text + "\n")
     obs.save(filepath=case / obs.filepath)
     shutil.copy(NET_FILE, case / NET_FILE.name)
     log.info("wrote %s: %d cells, %d boundary points, %d gauges", case / MDU,
@@ -295,12 +411,14 @@ def write_case(case: Path, start: str, days: float, cfg: dict) -> Path:
     return case / MDU
 
 
-def run(case: Path, threads: int) -> None:
+def run(case: Path, threads: int, cpuset: str | None = None) -> None:
+    """Standalone run with `dflowfm` from the pinned image."""
+    pin = ["--cpuset-cpus", cpuset] if cpuset else []
     subprocess.run(
-        ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+        ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", *pin,
          "-e", f"OMP_NUM_THREADS={threads}", "-v", f"{case}:{case}", "-w", str(case),
          "--entrypoint", "dflowfm", image(), "--autostartstop", MDU],
-        check=True,
+        check=True, capture_output=True,
     )  # fmt: skip
 
 
@@ -312,9 +430,10 @@ def main() -> None:
     p.add_argument("--case", type=Path, required=True)
     p.add_argument("--run", action="store_true")
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--boundary", choices=["bc", "constant", "realtime"], default="bc")
     a = p.parse_args()
     case = a.case.resolve()
-    write_case(case, a.start, a.days, load_config())
+    write_case(case, a.start, a.days, load_config(), a.boundary)
     if a.run:
         run(case, a.threads)
 

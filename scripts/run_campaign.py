@@ -1,4 +1,4 @@
-"""Run a campaign of SFINCS runs through eWaterCycle, in parallel, and store them in the master.
+"""Run a campaign of model runs through eWaterCycle, in parallel, and store them in the master.
 
 Usage: python scripts/run_campaign.py campaigns/<name>.yaml [--no-write] [--cpus-per-run N]
        python scripts/run_campaign.py --store runs/<name>.json   (store runs made elsewhere)
@@ -8,6 +8,10 @@ Campaign file:
     cpus_per_run: 4             # each run's container is pinned to its own block of CPUs
     defaults: {start: "2019-02-26", end: "2019-05-01", spinup_days: 3, boundary: tide}
     # optional per run or in defaults: meteo: true, discharge: true, event: <name>
+    # model: dflowfm (default sfincs). D-Flow FM runs get the sea boundary live through BMI
+    # (REALTIME, `boundary` = tide / tide_surge / total), always the Scheldt lateral, and take
+    # parameters {manning}, map_interval (s, 0 = no map), substeps (boundary updates per
+    # exchange) and barrier_control: true (Oosterscheldekering closures, storm runs).
     runs:
       - {label: n0.020, parameters: {manning: 0.020}}
       - {label: n0.024, parameters: {manning: 0.024}}
@@ -41,6 +45,7 @@ from zeeland.analysis.harmonics import constituent_errors
 from zeeland.analysis.validation import compare
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import group_checksum, open_master, validation_stations, write_run
+from zeeland.model import dflowfm, dflowfm_run
 from zeeland.model.bathymetry import load_config
 from zeeland.model.sfincs import write_case
 from zeeland.model.sfincs_run import TOLERANCE_M, max_diff_to_his, provenance, run
@@ -78,6 +83,31 @@ def skill(ds: xr.Dataset, spinup_days: float) -> dict:
     return out
 
 
+def run_dflowfm(spec: dict, run_dir: Path, cpuset: str, cfg: dict, log) -> tuple:
+    """Write and run a D-Flow FM case; returns the samples, the his check and provenance."""
+    days = (pd.Timestamp(spec["end"]) - pd.Timestamp(spec["start"])) / pd.Timedelta(days=1)
+    dflowfm.write_case(
+        run_dir / "case",
+        spec["start"],
+        days,
+        cfg,
+        boundary="realtime",
+        levels=spec.get("boundary", "tide"),
+        tide_model=spec.get("tide_model", "fes2014"),
+        meteo=bool(spec.get("meteo")),
+        manning=spec.get("parameters", {}).get("manning"),
+        map_interval=spec.get("map_interval"),
+    )
+    ds = dflowfm_run.run(run_dir / "case", run_dir / "model", cpuset=cpuset,
+                         substeps=spec.get("substeps", 1),
+                         barrier_control=bool(spec.get("barrier_control")))  # fmt: skip
+    diff = dflowfm_run.max_diff_to_his(ds, run_dir / "model")  # all times: spec Stage C
+    if diff > dflowfm_run.TOLERANCE_M:
+        raise RuntimeError(f"eWaterCycle vs zeeland_his.nc {diff:.2e} m > 1e-6 m")
+    log.info("his check %.1e m", diff)
+    return ds, diff, dflowfm_run.provenance(run_dir / "case", ds)
+
+
 def run_one(spec: dict, run_dir: Path, slots) -> dict:
     """Worker: write the case, run it through eWaterCycle on a free CPU slot, compute skill."""
     log = logging.getLogger(spec["run_id"])
@@ -89,6 +119,10 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
     try:
         set_status(run_dir, "running")
         cfg = load_config()
+        if spec.get("model") == "dflowfm":
+            log.info("spec %s, cpus %s", json.dumps(spec), cpuset)
+            ds, diff, prov = run_dflowfm(spec, run_dir, cpuset, cfg, log)
+            return finish(spec, run_dir, ds, diff, prov, cpuset, log)
         sfincs_cfg = copy.deepcopy(cfg["sfincs"])
         for key in ("boundary", "tide_model", "meteo", "discharge"):  # override the config
             if key in spec:
@@ -101,29 +135,35 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         diff = max_diff_to_his(ds, run_dir / "model", spinup_end)  # after the spin-up
         if diff > TOLERANCE_M:
             raise RuntimeError(f"eWaterCycle vs sfincs_his.nc {diff:.3f} m > {TOLERANCE_M} m")
-        ds.attrs["his_check_max_diff_m"] = round(diff, 4)
-        ds.to_netcdf(run_dir / "stations.nc")
-        prov = provenance(run_dir / "case") | {
-            "campaign": spec["campaign"],
-            "label": spec.get("label", ""),
-            "event": spec.get("event", ""),
-            "spinup_days": spec["spinup_days"],
-            "his_check_max_diff_m": round(diff, 4),
-            "host": socket.gethostname(),
-            "cpuset": cpuset,
-        }
-        (run_dir / "provenance.json").write_text(json.dumps(prov, indent=1) + "\n")
-        result = skill(ds, spec["spinup_days"])
-        (run_dir / "skill.json").write_text(json.dumps(result, indent=1) + "\n")
-        log.info("done in %s s, his check %.4f m", ds.attrs["wall_clock_s"], diff)
-        set_status(run_dir, "done")
-        return {"run_id": spec["run_id"], "ok": True}
+        return finish(spec, run_dir, ds, diff, provenance(run_dir / "case"), cpuset, log)
     except Exception:
         log.error(traceback.format_exc())
         set_status(run_dir, "failed")
         return {"run_id": spec["run_id"], "ok": False}
     finally:
         slots.put(cpuset)
+
+
+def finish(spec: dict, run_dir: Path, ds: xr.Dataset, diff: float, prov: dict, cpuset: str,
+           log) -> dict:  # fmt: skip
+    """Save samples, provenance and skill of a finished run."""
+    ds.attrs["his_check_max_diff_m"] = float(f"{diff:.3g}")
+    ds.to_netcdf(run_dir / "stations.nc")
+    prov |= {
+        "campaign": spec["campaign"],
+        "label": spec.get("label", ""),
+        "event": spec.get("event", ""),
+        "spinup_days": spec["spinup_days"],
+        "his_check_max_diff_m": float(f"{diff:.3g}"),
+        "host": socket.gethostname(),
+        "cpuset": cpuset,
+    }
+    (run_dir / "provenance.json").write_text(json.dumps(prov, indent=1) + "\n")
+    result = skill(ds, spec["spinup_days"])
+    (run_dir / "skill.json").write_text(json.dumps(result, indent=1) + "\n")
+    log.info("done in %s s, his check %.2g m", ds.attrs["wall_clock_s"], diff)
+    set_status(run_dir, "done")
+    return {"run_id": spec["run_id"], "ok": True}
 
 
 def store(run_id: str, runs_dir: Path = RUNS) -> str:

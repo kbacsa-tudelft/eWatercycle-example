@@ -81,6 +81,7 @@ def test_barrier_geometry_and_values():
     assert [g.id for g in gates] == ["osk_hammen", "osk_schaar", "osk_roompot"]
     assert [g.crestwidth for g in gates] == [15 * 39.5, 16 * 39.5, 31 * 39.5]
     assert all(g.crestlevel == -7.17 and g.gateopeningwidth == 0.0 for g in gates)
+    assert all(g.upstream1width == g.downstream2width == 1e10 for g in gates)
     assert [g.gateloweredgelevel for g in gates] == [0.8, 1.0, 1.0]
     # Dams and gate spans tile the axis: lengths add up, and no dam crosses a gate span.
     dam_lines = [LineString(xy) for xy in dams.values()]

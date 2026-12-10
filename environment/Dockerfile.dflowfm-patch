@@ -1,0 +1,9 @@
+# Adapter fix on top of the D-Flow FM image built from environment/Dockerfile.dflowfm
+# (same engine, only /opt/zeeland-bmi/dflowfm_bmi.py replaced; decision log 2026-12-10).
+#
+#   docker build -f environment/Dockerfile.dflowfm-patch -t localhost/dflowfm-grpc4bmi:DIMRset_2027.01-p1 .
+#
+# A full rebuild with environment/Dockerfile.dflowfm gives the same content; this avoids the
+# hours-long engine build for a change to one Python file.
+FROM ghcr.io/tud-floodrisk/dflowfm-grpc4bmi@sha256:4c243411a4578f94c9e670285682f45d033a882e1d3d106d9c09e7033ae1fa0d
+COPY src/zeeland/bmi/dflowfm_bmi.py /opt/zeeland-bmi/dflowfm_bmi.py

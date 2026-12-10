@@ -123,3 +123,43 @@ def boundary_constituents(version: str, boundary: xr.Dataset) -> xr.Dataset:
     TIDE_DIR.mkdir(parents=True, exist_ok=True)
     ds.to_netcdf(cache)
     return ds[["tide_amplitude", "tide_phase"]]
+
+
+BOUNDARY_TEXT = {
+    "tide": "tide only: FES2014 tide (hatyan prediction, nodal factors) at the master /boundary "
+    "points + their mean GTSM water level 2018-2023, m NAP",
+    "tide_surge": "tide + surge: FES2014 tide (hatyan prediction, nodal factors) at the master "
+    "/boundary points + their mean GTSM water level 2018-2023 + GTSM non-tidal residual (GTSM "
+    "total minus its own hatyan tide over the year), m NAP",
+    "total": "master /boundary water_level (GTSM total water level, m NAP)",
+}
+
+
+def sea_levels(kind: str, window: xr.Dataset, total: xr.DataArray, start, end,
+               tide_model: str = "fes2014") -> xr.DataArray:  # fmt: skip
+    """Sea boundary water level (time x bnd_point, m NAP) of the given kind.
+
+    window: master /boundary over the run window; total: its GTSM total water level with
+    incomplete time steps dropped (`sfincs.boundary_series`). Model independent: used by the
+    SFINCS and the D-Flow FM case writers.
+    """
+    from zeeland.master.io import open_master
+
+    if kind in ("tide", "tide_surge"):
+        full = open_master()["boundary"].to_dataset()
+        tide = boundary_constituents(tide_model, full)
+        window = window.drop_vars(["tide_amplitude", "tide_phase", "constituent"]).assign(
+            tide_amplitude=tide["tide_amplitude"], tide_phase=tide["tide_phase"]
+        )
+        mean_level = full["water_level"].mean("time").load()
+        wl = tide_only_levels(window, mean_level, start, end)
+        if kind == "tide_surge":
+            wl = wl + gtsm_surge(full, start, end)
+            wl.attrs = {"long_name": "mean level + FES2014 tide + GTSM surge", "units": "m"}
+    elif kind == "total":
+        wl = total
+    else:
+        raise ValueError(f"boundary must be tide, tide_surge or total: {kind!r}")
+    if np.isnan(wl.values).any():
+        raise ValueError("boundary water level has gaps in the run window")
+    return wl

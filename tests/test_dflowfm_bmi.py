@@ -63,7 +63,8 @@ class FakeLib:
             shape[i] = n
 
     def get_var(self, name, ref):
-        ref._obj.value = self.vars[name.decode()].ctypes.data
+        v = self.vars.get(name.decode())
+        ref._obj.value = None if v is None else v.ctypes.data  # D-Flow: null for unknown names
 
     def _read(self, ptr, n):
         return np.ctypeslib.as_array(ctypes.cast(ptr, ctypes.POINTER(ctypes.c_double)), (n,))
@@ -135,8 +136,14 @@ def test_set_value_and_slices(model):
 
 def test_compound_field(model):
     m, fake = model
-    m.set_value("gates/G1/door_height", np.array([2.5]))
+    m.set_value("gates/G1/door_height", np.array([2.5]))  # not exposed by get_var: setter
     assert fake.compound == {(b"gates", b"G1", b"door_height"): 2.5}
+    # exposed by get_var (structure in the network): written through the pointer, because
+    # D-Flow's set_compound_field does not store it; get_var takes the lower-case field name
+    fake.vars["generalstructures/osk/gateloweredgelevel"] = np.array([1.0])
+    m.set_value("generalstructures/osk/GateLowerEdgeLevel", np.array([-7.17]))
+    assert fake.vars["generalstructures/osk/gateloweredgelevel"][0] == -7.17
+    assert len(fake.compound) == 1
 
 
 def test_grids(model):

@@ -227,6 +227,78 @@ Grevelingen with a tide around a mean of +1.08 m NAP; the real lake is closed an
 - Brouwershavensche Gat (1.23) did not change with the Grevelingen fix, so its excess comes from
   elsewhere (outer delta, boundary).
 
+## D-Flow FM Stage B: setting the boundary and the barrier through BMI (2026-12-10)
+
+Script `scripts/dflowfm_stage_b.py`: 2019-03-01 + 1.25 days, tests from +24 h for 6 h, image
+`sha256:0b3af9c1...` (patched adapter, below).
+Output: `figures/phase4/stage_b.json`, `stage_b.png`, boundary map
+`model/dflowfm/boundary_map.json`.
+
+| Test | Result | Pass |
+| --- | --- | --- |
+| T0: BMI run vs standalone run, his water levels before the override | max diff 1.4e-14 m | yes |
+| T1: set `zbndz` = 1.0 m, sea boundary from `sea.bc` | cells next to the boundary 2.14 m off 1.0 m | no |
+| T2: as T1, `sea.bc` a constant series | 1.00 m off | no |
+| T3: as T1, `forcingFile = REALTIME` | 1.1 mm off | yes |
+| Order: `zbndz` set to a ramp by index | boundary cells `ndxi..ndx` equal the ramp (max diff 2e-16, corr 1.0) | yes |
+| T3 live spin-up vs `.bc` run (gauges, 6-24 h) | RMSE 7.4 mm, max 3.3 cm | |
+| T4: Roompot closed through BMI (`generalstructures/osk_roompot/GateLowerEdgeLevel` = sill) | mean absolute Q closed / open = 0.00 (first run, before the fixes below: 1.00) | yes |
+
+Findings:
+- D-Flow FM's EC module rewrites `zbndz` from the boundary file at every computational step,
+  before the flow solve, so a value set through BMI between exchanges is lost (T1, T2). With
+  `forcingFile = REALTIME` in the `.ext` file D-Flow FM leaves `zbndz` alone (T3). `zbndz` is
+  then -999 until it is first set, so it must be set before the first update.
+- `zbndz` has 248 values, one per boundary link, in the same order as the boundary ghost cells
+  `ndxi..ndx` of `s1`; their positions (`xz`, `yz`) give the weights on `sea.pli`.
+- Gates: a `type = gate` structure is converted to a general structure inside D-Flow FM, and
+  `gates/<id>/...` does not reach it. The barrier is therefore written as `generalStructure`
+  with the values D-Flow FM gives a converted gate (approach widths 1e10, levels -1e10).
+  Gate vs general structure: 0.2 mm at the gauges, 8 m3/s at the Roompot.
+- `generalstructures/<id>/GateLowerEdgeLevel`: D-Flow FM's `set_compound_field` (DIMRset_2027.01,
+  `unstruc_bmi.F90`) does not store the value for structures in the network: it only
+  reassigns a local pointer (`fieldptr = xptr`). The first Stage B run therefore showed no
+  effect (closed/open discharge ratio 1.00). The getter returns a pointer to the real field, so
+  the adapter now writes through that pointer (`DflowfmBmi.set_value`). D-Flow FM itself is
+  unchanged.
+- A closed gate must reach the top of the beam: with a 4.8 m gate lowered onto the sill
+  (-7.17 m NAP) the water flowed over its top (-2.4 m NAP) and the Roompot still passed 40% of
+  its discharge. The gate height is now top of beam - sill (12.97 m, Hammen 12.77 m), so a
+  closed opening is shut up to +5.8 m NAP. In the open state this changes nothing below that
+  level (probe: open-period discharge identical within 2e-10 m3/s).
+
+Image: the adapter fix is a patch layer on the pinned image
+(`environment/Dockerfile.dflowfm-patch`, same engine). Until it is pushed to GHCR,
+`environment/dflowfm.image` holds the local image id `sha256:0b3af9c1...`; other machines
+cannot pull it.
+
+## D-Flow FM Stage C: eWaterCycle plugin (2026-12-10)
+
+Plugin `zeeland.plugin.dflowfm.DflowFM` (entry point `DflowFM`, `ContainerizedModel`): copies the
+case, sets `tStart`/`tStop` from the eWaterCycle times, runs the pinned image with an optional
+cpuset, removes the container in `finalize`. Run loop `zeeland.model.dflowfm_run.run`: exchange
+every 600 s, live sea boundary (`BoundaryFeed`: master `/boundary` series interpolated in time
+and along `sea.pli`, at the middle of each substep), optional barrier control
+(`BarrierControl`), gauge water levels with `get_value_at_indices("s1")`.
+
+Script `scripts/dflowfm_stage_c.py`, 2019-03-01 + 8 days, image `sha256:4c243411...` (the
+adapter fix does not touch these paths), `figures/phase4/stage_c.json`:
+
+| Check | Result |
+| --- | --- |
+| eWaterCycle (`.bc` boundary) vs standalone, his water levels | max 9.4e-11 m: **pass** (1e-6 m) |
+| eWaterCycle samples vs the run's own `zeeland_his.nc` | 0.0 m |
+| container stopped after `finalize` | yes |
+| live boundary, 1 value per 600 s exchange, vs `.bc` (after day 1) | RMSE 10.7 mm, max 7.2 cm |
+| live boundary, 5 substeps of 120 s, vs `.bc` | RMSE 6.7 mm, max 2.6 cm |
+| wall clock, 8 days, 4 OpenMP threads (two runs side by side) | `.bc` 42 min, live 53-54 min |
+
+**Stage C acceptance: pass.** Phase 5 runs use the live boundary with 5 substeps: same cost as
+1 substep, and the largest error (Westkapelle, Cadzand, Brouwershavensche Gat with 1 substep)
+falls from 7 to 2.6 cm. The remaining difference to the `.bc` run is the different time
+interpolation (the `.bc` file is linear between 10-min values at the master points too, but
+D-Flow FM interpolates every computational step).
+
 ## Known limitations
 
 - **Closure dams are impermeable** (owner caveat, decision log 2026-12-09). Every crest above
@@ -247,6 +319,7 @@ Grevelingen with a tide around a mean of +1.08 m NAP; the real lake is closed an
     via the IPLO servicedesk).
   - Saeftinghe: water trapped in low marsh ground at low tide (also noted in Phase 6).
 - The Phase 5 SFINCS runs used the old domain with the closed basins (decision log 2026-12-09).
-- D-Flow FM: Stage B (`zbndz` override), Stage C (plugin).
+- Push the patched D-Flow FM image to GHCR and pin its digest in `environment/dflowfm.image`
+  (owner; until then the pin is a local image id).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.

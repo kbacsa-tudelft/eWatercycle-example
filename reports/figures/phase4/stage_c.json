@@ -1,0 +1,43 @@
+{
+ "window": "2019-03-01 + 8 days",
+ "image": "ghcr.io/tud-floodrisk/dflowfm-grpc4bmi@sha256:4c243411a4578f94c9e670285682f45d033a882e1d3d106d9c09e7033ae1fa0d",
+ "ewc_vs_standalone_max_abs_m": 9.386202926009446e-11,
+ "ewc_vs_own_his_max_abs_m": 0.0,
+ "pass_1e-6": true,
+ "container_stopped_after_finalize": true,
+ "ewc_bc_wall_clock_s": 2495.5,
+ "live_forcing_vs_bc_after_day_1": {
+  "substeps_1": {
+   "max_abs_m": 0.07184814764974146,
+   "rmse_m": 0.010664663995785632,
+   "rmse_per_gauge_m": {
+    "vlissingen": 0.0072,
+    "terneuzen": 0.0048,
+    "hansweert": 0.0046,
+    "rilland.bath": 0.0051,
+    "oosterschelde.roompotsluis.buiten": 0.0128,
+    "stavenisse": 0.0033,
+    "cadzand.2": 0.0143,
+    "westkapelle": 0.0144,
+    "brouwersdam.brouwershavensegat.2": 0.0177
+   },
+   "wall_clock_s": 3190.9
+  },
+  "substeps_5": {
+   "max_abs_m": 0.025782150365079914,
+   "rmse_m": 0.006735416551313336,
+   "rmse_per_gauge_m": {
+    "vlissingen": 0.0068,
+    "terneuzen": 0.0075,
+    "hansweert": 0.0079,
+    "rilland.bath": 0.009,
+    "oosterschelde.roompotsluis.buiten": 0.0056,
+    "stavenisse": 0.0055,
+    "cadzand.2": 0.0065,
+    "westkapelle": 0.0062,
+    "brouwersdam.brouwershavensegat.2": 0.0047
+   },
+   "wall_clock_s": 3224.3
+  }
+ }
+}

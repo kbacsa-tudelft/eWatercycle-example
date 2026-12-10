@@ -21,7 +21,7 @@ from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import forcing_window, open_master, validation_stations
 from zeeland.model.bathymetry import load_config
 from zeeland.model.meteo import meteo_grid, meteo_on_grid, write_discharge, write_meteo
-from zeeland.model.tide import boundary_constituents, gtsm_surge, tide_only_levels
+from zeeland.model.tide import BOUNDARY_TEXT, sea_levels
 
 DOMAIN = REPO_ROOT / "data" / "model" / "domain" / "domain_200m.nc"
 
@@ -79,14 +79,6 @@ def obs_points(domain: xr.Dataset, x, y, max_bed: float) -> tuple[np.ndarray, np
 
 # Which sea boundary a case was written with, read back for the run provenance.
 BOUNDARY_FILE = "boundary.txt"
-BOUNDARY_TEXT = {
-    "tide": "tide only: FES2014 tide (hatyan prediction, nodal factors) at the master /boundary "
-    "points + their mean GTSM water level 2018-2023, m NAP",
-    "tide_surge": "tide + surge: FES2014 tide (hatyan prediction, nodal factors) at the master "
-    "/boundary points + their mean GTSM water level 2018-2023 + GTSM non-tidal residual (GTSM "
-    "total minus its own hatyan tide over the year), m NAP",
-    "total": "master /boundary water_level (GTSM total water level, m NAP)",
-}
 
 
 def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> dict:
@@ -103,21 +95,7 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     points, wl = boundary_series(forcing, crs)
     kind = sfincs_cfg["boundary"]
     tide_model = sfincs_cfg.get("tide_model", "fes2014")
-    if kind in ("tide", "tide_surge"):
-        full = open_master()["boundary"].to_dataset()
-        tide = boundary_constituents(tide_model, full)
-        forcing = forcing.drop_vars(["tide_amplitude", "tide_phase", "constituent"]).assign(
-            tide_amplitude=tide["tide_amplitude"], tide_phase=tide["tide_phase"]
-        )
-        mean_level = full["water_level"].mean("time").load()
-        wl = tide_only_levels(forcing, mean_level, start, end)
-        if kind == "tide_surge":
-            wl = wl + gtsm_surge(full, start, end)
-            wl.attrs = {"long_name": "mean level + FES2014 tide + GTSM surge", "units": "m"}
-    elif kind != "total":
-        raise ValueError(f"sfincs.boundary must be tide, tide_surge or total: {kind!r}")
-    if np.isnan(wl.values).any():
-        raise ValueError("boundary water level has gaps in the run window")
+    wl = sea_levels(kind, forcing, wl, start, end, tide_model)
     np.savetxt(case / "sfincs.bnd", points, fmt="%.1f")
     tref = pd.Timestamp(start)
     seconds = (pd.DatetimeIndex(wl["time"].values) - tref).total_seconds().to_numpy()

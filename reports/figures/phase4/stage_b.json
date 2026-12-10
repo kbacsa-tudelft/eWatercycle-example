@@ -1,0 +1,25 @@
+{
+ "window": "2019-03-01 + 1.25 days, test from +24 h for 6 h",
+ "image": "sha256:0b3af9c14132b28f52427942a524a229c58b46c892d9f304ea212650609bb79c",
+ "T0_bmi_vs_standalone_max_abs_m": 1.3766765505351941e-14,
+ "T0_pass": true,
+ "T1_bc_present_mean_abs_dev_m": 2.1437299906357246,
+ "T2_constant_series_mean_abs_dev_m": 0.9999675275664077,
+ "T3_realtime_mean_abs_dev_m": 0.0010943561722755457,
+ "override_pass": {
+  "T1": false,
+  "T2": false,
+  "T3": true
+ },
+ "order_check": {
+  "max_abs_diff_m": 2.220446049250313e-16,
+  "corr": 1.0,
+  "corr_reversed": -1.0
+ },
+ "order_pass": true,
+ "T3_live_vs_bc_gauges_max_abs_m": 0.032895024262833084,
+ "T3_live_vs_bc_gauges_rmse_m": 0.007395619304921943,
+ "T4_roompot_mean_abs_q_closed_over_open": 0.0,
+ "T4_pass": true,
+ "n_zbndz": 248
+}
