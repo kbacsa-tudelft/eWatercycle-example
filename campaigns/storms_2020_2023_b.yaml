@@ -1,0 +1,15 @@
+# Storm runs of campaigns/storms_2020_2023.yaml again, after the fix for 10-50 min gaps in the
+# GTSM water level (residual gaps up to 1 h filled): run_20261203_002/004/006 failed with
+# "boundary water level has gaps". The tide-only twins of that campaign are kept.
+name: storms_2020_2023_b
+cpus_per_run: 4
+defaults:
+  spinup_days: 3
+  discharge: true
+  boundary: tide_surge
+  meteo: true
+  parameters: {manning: 0.030, dtmapout: 86400}
+runs:
+  - {label: ciara storm, event: ciara_2020, start: "2020-02-01", end: "2020-02-14"}
+  - {label: corrie storm, event: corrie_2022, start: "2022-01-22", end: "2022-02-04"}
+  - {label: pia storm, event: pia_2023, start: "2023-12-13", end: "2023-12-26"}

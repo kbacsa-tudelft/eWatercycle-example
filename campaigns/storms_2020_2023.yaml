@@ -1,0 +1,20 @@
+# Phase 5 surge runs (spec section 8), events chosen by the owner 2026-12-03 from
+# reports/storm_events.md: Ciara (Feb 2020), Corrie (Jan 2022), Pia (Dec 2023). Each window:
+# 3 days spin-up + 10 days around the Vlissingen peak.
+# Per event a storm run (tide_surge boundary, ERA5 wind and pressure) and a tide-only twin on
+# the same window; storm minus twin is the model surge. Both get the Scheldt discharge.
+# Calibrated Manning 0.030. The Oosterscheldekering is open in the model (not represented):
+# Roompot and Stavenisse are not judged for storms with a closure (decision log).
+name: storms_2020_2023
+cpus_per_run: 4
+defaults:
+  spinup_days: 3
+  discharge: true
+  parameters: {manning: 0.030, dtmapout: 86400}
+runs:
+  - {label: ciara storm, event: ciara_2020, start: "2020-02-01", end: "2020-02-14", boundary: tide_surge, meteo: true}
+  - {label: ciara tide, event: ciara_2020, start: "2020-02-01", end: "2020-02-14", boundary: tide}
+  - {label: corrie storm, event: corrie_2022, start: "2022-01-22", end: "2022-02-04", boundary: tide_surge, meteo: true}
+  - {label: corrie tide, event: corrie_2022, start: "2022-01-22", end: "2022-02-04", boundary: tide}
+  - {label: pia storm, event: pia_2023, start: "2023-12-13", end: "2023-12-26", boundary: tide_surge, meteo: true}
+  - {label: pia tide, event: pia_2023, start: "2023-12-13", end: "2023-12-26", boundary: tide}

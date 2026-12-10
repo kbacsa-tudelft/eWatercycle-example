@@ -46,3 +46,14 @@ def test_obs_points_skip_shallow_and_inactive_cells():
     d = _domain()  # (100, 300) active at -5; (300, 300) active at -4; south row shallower
     x, y = obs_points(d, [290.0], [110.0], max_bed=-3.5)  # nearest cell (300, 100) is -2 m
     assert (x[0], y[0]) == (300.0, 300.0)
+
+
+def test_provenance_boundary_text_comes_from_the_case(tmp_path):
+    import pytest
+
+    sr = pytest.importorskip("zeeland.model.sfincs_run", exc_type=ImportError)
+    from zeeland.model.sfincs import BOUNDARY_FILE, BOUNDARY_TEXT
+
+    assert sr.boundary_text(tmp_path).startswith("unknown")  # case from before the file
+    (tmp_path / BOUNDARY_FILE).write_text(BOUNDARY_TEXT["tide"] + "\n")
+    assert sr.boundary_text(tmp_path).startswith("tide only: FES2014")

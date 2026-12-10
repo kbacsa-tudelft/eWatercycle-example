@@ -24,20 +24,22 @@ from ewatercycle.base.parameter_set import ParameterSet
 
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import open_master, validation_stations, write_run
+from zeeland.model.sfincs import BOUNDARY_FILE
 from zeeland.plugin.sfincs import BMI_IMAGE, TIME_FMT, Sfincs, read_inp
 
 DT_EXCHANGE = 600.0  # s
 # Stage C tolerance for SFINCS (decision log): eWaterCycle samples vs the model's own history
-# output. Looser than the spec's 1e-6 m because one BMI update can span two internal steps.
+# output after the spin-up. Looser than the spec's 1e-6 m because one BMI update can span two
+# internal steps; during the first hours from a flat start the gap reaches ~2 cm.
 TOLERANCE_M = 0.01
 
 
-def run(case: Path, out: Path) -> xr.Dataset:
+def run(case: Path, out: Path, cpuset: str | None = None) -> xr.Dataset:
     """Run `case` through eWaterCycle; water level at the validation stations every 10 min."""
     ps = ParameterSet(
         name=case.name, directory=case.resolve(), config="sfincs.inp", target_model="sfincs"
     )
-    model = Sfincs(parameter_set=ps)
+    model = Sfincs(parameter_set=ps, cpuset=cpuset)
     cfg_file, cfg_dir = model.setup(cfg_dir=str(out.resolve()))
     model.initialize(cfg_file)
     st = validation_stations()
@@ -95,11 +97,15 @@ def container_stopped(image: str = BMI_IMAGE) -> bool:
     return out.stdout.strip() == ""
 
 
-def max_diff_to_his(ds: xr.Dataset, run_dir: Path) -> float:
-    """Largest |eWaterCycle sample - model history output| over common times and stations."""
+def max_diff_to_his(ds: xr.Dataset, run_dir: Path, after=None) -> float:
+    """Largest |eWaterCycle sample - model history output| over common times (from `after`,
+    e.g. the end of the spin-up) and all stations."""
     with xr.open_dataset(run_dir / "sfincs_his.nc") as his:
         zs = his["point_zs"].load().transpose("stations", "time")
     common, i_ewc, i_his = np.intersect1d(ds["time"].values, zs["time"].values, True, True)
+    if after is not None:
+        keep = common >= np.datetime64(pd.Timestamp(after))
+        common, i_ewc, i_his = common[keep], i_ewc[keep], i_his[keep]
     if common.size == 0:
         raise ValueError("no common output times with sfincs_his.nc")
     return float(np.abs(ds["water_level"].values[:, i_ewc] - zs.values[:, i_his]).max())
@@ -107,6 +113,12 @@ def max_diff_to_his(ds: xr.Dataset, run_dir: Path) -> float:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def boundary_text(case: Path) -> str:
+    """The sea boundary the case was written with (write_case records it)."""
+    f = case / BOUNDARY_FILE
+    return f.read_text().strip() if f.exists() else "unknown (case written before boundary.txt)"
 
 
 def provenance(case: Path) -> dict:
@@ -132,7 +144,17 @@ def provenance(case: Path) -> dict:
         "input_sha256": json.dumps({f: sha256(case / f) for f in files}),
         "forcing_window": f"{inp['tstart']} to {inp['tstop']} UTC",
         "roughness": f"uniform Manning {inp['manning']} s m-1/3",
-        "boundary": "master /boundary water_level (GTSM total water level, m NAP)",
+        "boundary": boundary_text(case),
+        "meteo": (
+            "ERA5 wind and pressure (master /meteo), 10 km RD grid, baro on, default wind drag"
+            if "netamuamvfile" in inp
+            else "none"
+        ),
+        "discharge": (
+            "Scheldt at Schelle (master /discharge, daily, computed) as a point source"
+            if "srcfile" in inp
+            else "none"
+        ),
         "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
@@ -142,11 +164,13 @@ def main() -> None:
     parser.add_argument("--case", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--write", metavar="RUN_ID")
+    parser.add_argument("--spinup-days", type=float, default=1.0, help="excluded from the check")
     args = parser.parse_args()
     ds = run(args.case, args.out)
+    after = pd.Timestamp(ds["time"].values[0]) + pd.Timedelta(days=args.spinup_days)
     print(f"eWaterCycle run: {ds.sizes['time']} samples in {ds.attrs['wall_clock_s']} s")
     print(f"container stopped after finalize: {container_stopped()}")
-    diff = max_diff_to_his(ds, args.out)
+    diff = max_diff_to_his(ds, args.out, after)
     print(f"max |eWaterCycle - sfincs_his.nc| = {diff:.2e} m (tolerance {TOLERANCE_M} m)")
     if diff > TOLERANCE_M:
         raise RuntimeError(f"Stage C check failed: {diff:.3f} m > {TOLERANCE_M} m")

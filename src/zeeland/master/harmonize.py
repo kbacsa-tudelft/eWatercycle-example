@@ -5,6 +5,7 @@ Raw files are only read.
 """
 
 import io
+import lzma
 import tarfile
 from pathlib import Path
 
@@ -196,6 +197,21 @@ def gtsm_nap_offset(gauge_levels: dict[str, pd.Series], gtsm_at_gauges: dict[str
     return float(np.mean(list(per_gauge.values()))), per_gauge
 
 
+def _fes_files(folder: Path):
+    """(constituent, NetCDF bytes) per constituent, as AVISO delivers them: FES2014 as one
+    .tar.xz archive, FES2022 as one .nc.xz file per constituent (plus a mask, skipped)."""
+    archives = sorted(folder.glob("*.tar.xz"))
+    if archives:
+        with tarfile.open(archives[0], mode="r|xz") as tar:
+            for member in tar:
+                if member.name.endswith(".nc"):
+                    yield Path(member.name).stem, tar.extractfile(member).read()
+        return
+    for f in sorted(folder.glob("*.nc.xz")):
+        if not f.name.startswith("mask"):
+            yield f.name.split("_")[0], lzma.decompress(f.read_bytes())
+
+
 def fes_constituents(
     lon: np.ndarray, lat: np.ndarray, version: str, raw_dir: Path = RAW_DIR
 ) -> tuple[xr.Dataset, list[str]]:
@@ -203,29 +219,24 @@ def fes_constituents(
 
     Streams the AVISO archive; bilinear interpolation of the complex amplitude a*exp(i*g).
     """
-    archive = next((raw_dir / "fes" / version).glob("*.tar.xz"))
     target = {
         "lon": xr.DataArray(lon % 360, dims="bnd_point"),
         "lat": xr.DataArray(lat, dims="bnd_point"),
     }
     names, amps, phases = [], [], []
-    with tarfile.open(archive, mode="r|xz") as tar:
-        for member in tar:
-            if not member.name.endswith(".nc"):
-                continue
-            data = tar.extractfile(member).read()
-            with xr.open_dataset(io.BytesIO(data), engine="h5netcdf") as ds:
-                box = ds[["amplitude", "phase"]].sel(
-                    lon=slice(lon.min() % 360 - 0.2, lon.max() % 360 + 0.2),
-                    lat=slice(lat.min() - 0.2, lat.max() + 0.2),
-                )
-                if box["amplitude"].attrs.get("units") != "cm":
-                    raise ValueError(f"Unexpected FES amplitude units in {member.name}")
-                z = box["amplitude"] * np.exp(1j * np.deg2rad(box["phase"]))
-                zi = (np.real(z).interp(target) + 1j * np.imag(z).interp(target)).values
-            names.append(Path(member.name).stem.upper())
-            amps.append(np.abs(zi) / 100.0)
-            phases.append(np.rad2deg(np.angle(zi)) % 360.0)
+    for name, data in _fes_files(raw_dir / "fes" / version):
+        with xr.open_dataset(io.BytesIO(data), engine="h5netcdf") as ds:
+            box = ds[["amplitude", "phase"]].sel(
+                lon=slice(lon.min() % 360 - 0.2, lon.max() % 360 + 0.2),
+                lat=slice(lat.min() - 0.2, lat.max() + 0.2),
+            )
+            if box["amplitude"].attrs.get("units") != "cm":
+                raise ValueError(f"Unexpected FES amplitude units in {name}")
+            z = box["amplitude"] * np.exp(1j * np.deg2rad(box["phase"]))
+            zi = (np.real(z).interp(target) + 1j * np.imag(z).interp(target)).values
+        names.append(name.upper())
+        amps.append(np.abs(zi) / 100.0)
+        phases.append(np.rad2deg(np.angle(zi)) % 360.0)
     order = np.argsort(names)
     ds = xr.Dataset(
         {
