@@ -138,6 +138,18 @@ Westkapelle):
   isolated 10–50 minute gaps. These are now filled in the surge residual, and the runs were
   repeated as 008–010.
 
+## D-Flow FM rerun (2026-12-10, PC)
+
+The Phase 5 runs repeated with D-Flow FM (Phase 4 Stages A-C): sea boundary set live through
+BMI (5 substeps per 600 s exchange), Scheldt lateral, Oosterscheldekering as general structures.
+Campaigns `campaigns/dflowfm_*.yaml`, image `sha256:0b3af9c1...` (patched adapter).
+Every run's eWaterCycle samples equal its own `zeeland_his.nc` (0 m, tolerance 1e-6 m).
+
+**Spin-up** (run_20261210_001 / _002, starts 26 Feb and 1 Mar 2019, tide only, Manning 0.024):
+largest difference over the nine gauges 30 cm after 6 h, 1.6 cm after 18 h, 0.8 cm after
+1 day and 0.26 cm after 4 days. The 3-day spin-up of the SFINCS runs is kept. Wall clock
+42-50 min for 8-11 days, two runs side by side on 4 threads each.
+
 ## Open items
 
 - Boundary tide amplitude: owner decision on FES scaling, FES2022 or a boundary further offshore.

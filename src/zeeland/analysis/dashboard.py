@@ -33,6 +33,7 @@ from markdown_it import MarkdownIt
 from zeeland.analysis import inputs as input_figures
 from zeeland.analysis import storms as storm_skill
 from zeeland.analysis import webmap
+from zeeland.analysis.fields import map_file
 from zeeland.analysis.figures import (
     RMSE_GAUGES,
     TARGET_M2_AMP_M,
@@ -174,14 +175,25 @@ def setup_data(default_run: str | None) -> dict:
     }
 
 
+def has_map(run_dir: Path) -> bool:
+    try:
+        return map_file(run_dir).exists()
+    except FileNotFoundError:
+        return False
+
+
 def field_runs() -> list[Path]:
-    """Finished runs of field_* campaigns, the latest per label: tide-only first, then storms
-    by date (from the run's forcing window)."""
+    """Finished runs of field_* campaigns that still have their map output, the latest per
+    label: tide-only first, then storms by date (from the run's forcing window)."""
     latest: dict[str, Path] = {}
     for prov_file in sorted(RUNS.glob("run_*/provenance.json")):
         prov = json.loads(prov_file.read_text())
         status = prov_file.with_name("status").read_text().strip()
-        if prov.get("campaign", "").startswith("field") and status in ("done", "stored"):
+        if (
+            prov.get("campaign", "").startswith("field")
+            and status in ("done", "stored")
+            and has_map(prov_file.parent)
+        ):
             latest[prov.get("label", prov_file.parent.name)] = prov_file.parent  # sorted: latest
 
     def order(run_dir: Path):
