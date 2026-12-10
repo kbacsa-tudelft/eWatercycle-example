@@ -64,10 +64,13 @@
 
 <section id="overview">
   <h2>Overview</h2>
-  <p>SFINCS model of the Western Scheldt and Eastern Scheldt (200 m grid), run through eWaterCycle
-    and forced at sea by the FES2014 tide only (no wind, no surge, no river discharge). SFINCS
-    stands in for D-Flow FM until a D-Flow FM build is available. Runs are compared with
-    Rijkswaterstaat gauges after the spin-up. Levels are in m NAP, times in UTC.</p>
+  <p>D-Flow FM model of the Zeeland delta (unstructured grid, 100-800 m cells, Western Scheldt to
+    Doel, Eastern Scheldt with the Oosterscheldekering), run through eWaterCycle with the sea
+    boundary set every 10 minutes through BMI. Calibration and validation runs are tide only
+    (FES2014 + mean level, Scheldt discharge); storm runs add GTSM surge and ERA5 wind and
+    pressure, and close the barrier. Earlier runs used SFINCS, the stand-in before D-Flow FM was
+    built (the model of each run is in its provenance). Runs are compared with Rijkswaterstaat
+    gauges after the spin-up. Levels are in m NAP, times in UTC.</p>
   <div class="tiles" id="tiles"></div>
   <h2>Runs</h2>
   <div class="controls">

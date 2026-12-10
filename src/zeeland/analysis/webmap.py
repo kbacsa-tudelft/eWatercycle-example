@@ -25,6 +25,7 @@ import xarray as xr
 from pyproj import Transformer
 from rasterio.warp import Resampling, calculate_default_transform, reproject
 
+from zeeland.analysis.fields import load_map
 from zeeland.analysis.figures import Run, field_norm, skill
 from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import open_master
@@ -204,9 +205,9 @@ def gauges(run_ids: list[str], out: Path) -> tuple[list, dict]:
 
 
 def field_frames(run_dir: Path, out: Path) -> dict:
-    """Water level on the full grid, one PNG per SFINCS map output time after the spin-up."""
+    """Water level on the full grid, one PNG per map output time after the spin-up."""
     prov = json.loads((run_dir / "provenance.json").read_text())
-    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as ds:
+    with load_map(run_dir) as ds:
         t0 = ds["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
         ds = ds.sel(time=slice(t0, None))
         cx, cy = ds["corner_x"].values, ds["corner_y"].values
@@ -215,7 +216,7 @@ def field_frames(run_dir: Path, out: Path) -> dict:
             float(cy[-1, 0]),
             float(cx[0, 1] - cx[0, 0]),
             float(cy[1, 0] - cy[0, 0]),
-        )  # rows run south to north in SFINCS output; flipped below
+        )  # rows run south to north (load_map); flipped below
         norm = field_norm(float(ds["zs"].where(ds["h"] >= DRY_M).max()))
         frames, bounds = [], None
         (out / "layers" / "field" / run_dir.name).mkdir(parents=True, exist_ok=True)

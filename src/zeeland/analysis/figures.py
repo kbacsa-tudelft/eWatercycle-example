@@ -11,8 +11,9 @@ Usage: python -m zeeland.analysis.figures --run <run_id>
        python -m zeeland.analysis.figures --storm <event>   (storm run + twin, surge)
        python -m zeeland.analysis.figures --gif runs/<run_id>   (light GIF of a field run)
 --fields writes reports/figures/<run_id>/field_<moment>.png from a run folder with frequent map
-  output (sfincs_map.nc): water level at high water, low water, peak flood and peak ebb at
-  Vlissingen, with depth-averaged velocity when the run wrote it (storevel = 1).
+  output (SFINCS sfincs_map.nc, or D-Flow FM output/zeeland_map.nc on the 200 m domain grid,
+  `zeeland.analysis.fields`): water level at high water, low water, peak flood and peak ebb at
+  Vlissingen, with depth-averaged velocity when the run wrote it.
 
 Model water levels come from /runs/<run_id>, observations from /stations; the spin-up
 (provenance attribute `spinup_days`, else the SFINCS config value) is left out everywhere.
@@ -31,6 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from zeeland.analysis.fields import load_map, map_file
 from zeeland.analysis.harmonics import TARGETS, constituent_errors
 from zeeland.analysis.validation import compare
 from zeeland.ingest.common import REPO_ROOT
@@ -459,7 +461,7 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
     out = out_root / run_dir.name
     out.mkdir(parents=True, exist_ok=True)
     st = xr.open_dataset(run_dir / "stations.nc")
-    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as m:
+    with load_map(run_dir) as m:
         t0 = m["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
         m = m.sel(time=slice(t0, None))
         i = list(map(str, st["station_id"].values)).index("vlissingen")
@@ -530,8 +532,9 @@ def field_maps(run_dir: Path, out_root: Path = OUT, dry_m: float = 0.05) -> dict
     (out / "captions.md").write_text(
         f"# Figure captions: {run_dir.name}\n\nRun {run_dir.name} {prov.get('label', '')}, "
         f"model {prov.get('model', 'SFINCS')}, {prov.get('roughness', '')}, sea boundary: "
-        f"{prov.get('boundary', 'n/a')}. Fields from the SFINCS map output "
-        "(model/sfincs_map.nc in the run folder; not stored in the master), after the "
+        f"{prov.get('boundary', 'n/a')}. Fields from the model's map output "
+        f"({map_file(run_dir).relative_to(run_dir)} in the run folder; not stored in the "
+        "master; D-Flow FM cells sampled onto the 200 m domain grid), after the "
         f"{prov['spinup_days']}-day spin-up. Moments from the run's water level at Vlissingen. "
         f"Cells with less than {dry_m * 100:.0f} cm of water are left out.\n\n"
         + "".join(
@@ -569,7 +572,7 @@ def field_gif(
     st = xr.open_dataset(run_dir / "stations.nc")
     i = list(map(str, st["station_id"].values)).index("vlissingen")
     model = st["water_level"].isel(station=i).to_series()
-    with xr.open_dataset(run_dir / "model" / "sfincs_map.nc") as m:
+    with load_map(run_dir) as m:
         t0 = m["time"].values[0] + np.timedelta64(int(prov["spinup_days"] * 86400), "s")
         m = m.sel(time=slice(t0, None)).isel(time=slice(None, None, every))
         cx, cy = m["corner_x"].values, m["corner_y"].values

@@ -264,7 +264,7 @@ def era5_fig(out, event, t0, t1) -> dict:
     return {
         "title": f"ERA5 wind and pressure: {event}",
         "caption": f"ERA5 (master /meteo, hourly) for {event}: pressure and wind (turned to the "
-        "RD grid, as given to SFINCS) at the hour of the observed Vlissingen peak; area-mean "
+        "RD grid, as given to the model) at the hour of the observed Vlissingen peak; area-mean "
         f"wind speed, direction (coming from) and pressure, {t0:%Y-%m-%d} to {t1:%Y-%m-%d}. "
         f"Peak wind {speed.max():.0f} m/s, lowest pressure "
         f"{float(box['air_pressure_at_mean_sea_level'].min()) / 100:.0f} hPa (area mean).",
