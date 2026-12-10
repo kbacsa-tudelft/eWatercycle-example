@@ -71,8 +71,76 @@ A Fedora update (2026-12-01) replaced `libnetcdf.so.19` with `.so.22` and broke 
 (eWaterCycle failed to import). Fixed by rebuilding with `scripts/build_esmf.sh`; the old build
 is at `~/.local/esmf-8.9.1.netcdf19-broken`. The VM needs the same rebuild after such an update.
 
+## D-Flow FM build (in progress, 2026-12-08)
+
+Own image built from Deltares/Delft3D source (decision log 2026-12-08). Nothing has run with D-Flow
+FM yet: the build itself runs on the VM.
+
+- `scripts/build_dflowfm_image.sh` builds four images, each on the previous one. Logs, timings,
+  image sizes and the image id go to `~/delft3d-src/logs-<tag>-<time>/build_info.txt`.
+  1. `localhost/buildtools:oneapi-2024`: Intel oneAPI 2024 compilers, CMake, Conan, on
+     `almalinux:8`.
+  2. `localhost/third-party-libs:oneapi-2024-ifx-Release`: HDF5, NetCDF, METIS, ESMF and others.
+  3. `localhost/delft3d-dflowfm:DIMRset_2027.01`: Delft3D at the release tag (commit
+     c77c3eb1), configuration `dflowfm`, Conan dependencies built from Deltares' recipes.
+  4. `localhost/dflowfm-grpc4bmi:DIMRset_2027.01`: ours (`environment/Dockerfile.dflowfm`). It
+     adds Python 3.12, grpc4bmi 0.6.1 and bmipy 2.0.1 (pinned by `requirements.lock`), plus the
+     adapter. The entrypoint is the grpc4bmi server on port 50051.
+  Standalone runs use `--entrypoint dflowfm`.
+- `src/zeeland/bmi/dflowfm_bmi.py`: BMI 2.0 adapter on `libdflowfm.so`. Tested against a fake
+  library (`tests/test_dflowfm_bmi.py`, 7 tests).
+- `scripts/dflowfm_box.py check <image>`: a 10 x 3 km box with a 1 m sine boundary, run for 2
+  days, standalone and through grpc4bmi. Pass: `s1` agrees to 1e-6 m at 3 observation points,
+  `zbndz` can be set and read back, and no container is left behind.
+- Checked on the PC without D-Flow FM: the image's Python layer builds on Alma 8 with an empty
+  stand-in `/delft3d`, and the grpc4bmi server in it answers a client. The box case is written
+  by HYDROLIB-core (120 cells).
+
+First VM build (2026-12-08): buildtools 587 s, third-party-libs 953 s. In step 3, the Conan
+dependencies, `dflowfm-cli` and `libdflowfm.so` all compiled (about 945 s). The step then failed
+on the unit-test target `test_dflowfm_kernel_gtest`. That target copies the Windows file
+`msvcr100.dll`, which Deltares' own `.dockerignore` keeps out of the build context: a bug in the
+release's Docker build path, not a compile error. Fixed in the script: `doc/delft3d.Dockerfile`
+now gets its own ignore file without the `*.dll` rule.
+
+Second VM build (2026-12-08): all four images built (step 3 reused the cache, 40 s). The final
+check found `libirc.so` (Intel compiler runtime) missing: Deltares' install does not bundle it.
+Fixed in `Dockerfile.dflowfm`: a `bundle` stage on the third-party-libs image runs `ldd` over
+/delft3d and copies every library that resolves under /opt or /usr/local into /delft3d/lib.
+The stage was tested with stand-in images on the PC.
+
+Third VM build (2026-12-08): passed. The bundle stage copied the Intel runtime, and the
+checks found no missing libraries.
+
+**Smoke test passed** (`scripts/dflowfm_box.py check localhost/dflowfm-grpc4bmi:DIMRset_2027.01`,
+VM, 2026-12-08):
+- Standalone `dflowfm` ran the 2-day box case in 1.2 s (2,915 time steps, average 59 s, OpenMP
+  with 4 threads). Initialisation was clean: 120 cells, 6 open boundary cells, 3 observation
+  points.
+- BMI against standalone: max |difference| = **0.000 m** over 288 his times at 3 points. That is
+  the spec's 1e-6 m (Stage C), from the same binary in the same image.
+- `zbndz` has 6 values (one per boundary cell); set to 1.0 and read back: OK. Whether a set
+  value survives the model's own boundary update is still the Stage B test.
+- No container left after `finalize()`.
+- Notes:
+  - The library reports its version as `1.2.184.Unknown` (no version info in a build from a
+    shallow clone). Provenance must take the tag and commit from the image labels instead.
+  - HYDROLIB-core 1.6.1 writes some keywords that D-Flow FM 2027.01 calls deprecated or
+    unknown (warnings only).
+
+**Published** (2026-12-08): the owner pushed the VM image to the organization's GHCR as
+`ghcr.io/tud-floodrisk/dflowfm-grpc4bmi:DIMRset_2027.01`, digest
+`sha256:4c243411a4578f94c9e670285682f45d033a882e1d3d106d9c09e7033ae1fa0d` (775 MB, private
+package). It is pinned in `environment/dflowfm.image`, and `bootstrap.sh` pulls it.
+- Pulled on the PC (Fedora); the smoke test passed with the same results as on the VM: 0.000 m,
+  2.13 m range, `zbndz` OK, no container left.
+- This image was built before commit a7c54ab, so its component name is still "D-Flow FM
+  Deltares, D-Flow FM1.2.184.Unknown". This is cosmetic only; it is fixed at the next rebuild.
+
+To do: Stage A (Zeeland grid and `.mdu`), Stage B and the eWaterCycle plugin.
+
 ## Open items
 
-- D-Flow FM build or Deltares container (owner).
+- D-Flow FM: Stage A (Zeeland model), Stage B (`zbndz` override), Stage C (plugin).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
 - Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.
