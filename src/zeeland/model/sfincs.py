@@ -21,7 +21,7 @@ from zeeland.ingest.common import REPO_ROOT
 from zeeland.master.io import forcing_window, open_master, validation_stations
 from zeeland.model.bathymetry import load_config
 from zeeland.model.meteo import meteo_grid, meteo_on_grid, write_discharge, write_meteo
-from zeeland.model.tide import gtsm_surge, tide_only_levels
+from zeeland.model.tide import boundary_constituents, gtsm_surge, tide_only_levels
 
 DOMAIN = REPO_ROOT / "data" / "model" / "domain" / "domain_200m.nc"
 
@@ -102,8 +102,13 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     forcing = window["boundary"].to_dataset()
     points, wl = boundary_series(forcing, crs)
     kind = sfincs_cfg["boundary"]
+    tide_model = sfincs_cfg.get("tide_model", "fes2014")
     if kind in ("tide", "tide_surge"):
         full = open_master()["boundary"].to_dataset()
+        tide = boundary_constituents(tide_model, full)
+        forcing = forcing.drop_vars(["tide_amplitude", "tide_phase", "constituent"]).assign(
+            tide_amplitude=tide["tide_amplitude"], tide_phase=tide["tide_phase"]
+        )
         mean_level = full["water_level"].mean("time").load()
         wl = tide_only_levels(forcing, mean_level, start, end)
         if kind == "tide_surge":
@@ -154,7 +159,8 @@ def write_case(case: Path, start: str, end: str, sfincs_cfg: dict, crs: str) -> 
     if sfincs_cfg.get("discharge"):
         inp |= write_discharge(window["discharge"].to_dataset(), domain, case, tref, end)
     (case / "sfincs.inp").write_text("".join(f"{k:<16}= {v}\n" for k, v in inp.items()))
-    (case / BOUNDARY_FILE).write_text(BOUNDARY_TEXT[sfincs_cfg["boundary"]] + "\n")
+    text = BOUNDARY_TEXT[kind].replace("FES2014", tide_model.upper())
+    (case / BOUNDARY_FILE).write_text(text + "\n")
     return inp
 
 

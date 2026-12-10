@@ -90,7 +90,7 @@ def run_one(spec: dict, run_dir: Path, slots) -> dict:
         set_status(run_dir, "running")
         cfg = load_config()
         sfincs_cfg = copy.deepcopy(cfg["sfincs"])
-        for key in ("boundary", "meteo", "discharge"):  # storm switches, off unless given
+        for key in ("boundary", "tide_model", "meteo", "discharge"):  # override the config
             if key in spec:
                 sfincs_cfg[key] = spec[key]
         sfincs_cfg["parameters"].update(spec.get("parameters", {}))

@@ -6,13 +6,17 @@ prediction sits on the same NAP datum as the observations without carrying surge
 Storm runs add the GTSM surge (`gtsm_surge`): mean level + FES2014 tide + GTSM non-tidal residual.
 """
 
+from pathlib import Path
+
 import hatyan
 import numpy as np
 import pandas as pd
 import xarray as xr
 
 # FES2014 names that hatyan spells differently; constituents hatyan lacks are left out.
-RENAME = {"LA2": "LABDA2"}
+RENAME = {"LA2": "LABDA2", "LAMBDA2": "LABDA2"}
+MIN_CONSTITUENTS = 34  # FES2014 and FES2022 both deliver 34
+TIDE_DIR = Path(__file__).resolve().parents[3] / "data" / "model" / "tide"
 SETTINGS = {"nodalfactors": True, "xfac": False, "fu_alltimes": True, "source": "schureman"}
 
 
@@ -84,3 +88,38 @@ def gtsm_surge(boundary: xr.Dataset, start, end) -> xr.DataArray:
         coords={"time": times, "bnd_point": boundary["bnd_point"].values},
         attrs={"long_name": "GTSM non-tidal residual (total minus hatyan tide)", "units": "m"},
     )
+
+
+def boundary_constituents(version: str, boundary: xr.Dataset) -> xr.Dataset:
+    """FES `version` amplitude and phase at the boundary points of `boundary`.
+
+    The master /boundary group holds FES2014 (its tide_amplitude long_name names the model);
+    another version is extracted once from data/raw/fes/<version> and cached in
+    data/model/tide/<version>_boundary.nc (keyed on the points, checked on reuse).
+    """
+    if boundary["tide_amplitude"].attrs.get("long_name", "").startswith(version.upper()):
+        return boundary[["tide_amplitude", "tide_phase"]]
+    from zeeland.master.harmonize import fes_constituents
+
+    cache = TIDE_DIR / f"{version}_boundary.nc"
+    lon, lat = boundary["lon"].values, boundary["lat"].values
+    if cache.exists():
+        with xr.open_dataset(cache) as c:
+            c = c.load()
+        if np.allclose(c["lon"], lon) and np.allclose(c["lat"], lat):
+            return c[["tide_amplitude", "tide_phase"]]
+    ds, history = fes_constituents(lon, lat, version)
+    if ds.sizes["constituent"] < MIN_CONSTITUENTS:
+        raise ValueError(
+            f"{version}: only {ds.sizes['constituent']} constituents in data/raw/fes/{version} "
+            f"(download incomplete?); need {MIN_CONSTITUENTS} like FES2014"
+        )
+    ds = ds.assign_coords(
+        bnd_point=boundary["bnd_point"].values,
+        lon=("bnd_point", lon),
+        lat=("bnd_point", lat),
+    )
+    ds.attrs = {"history": "; ".join(history), "source": f"data/raw/fes/{version}"}
+    TIDE_DIR.mkdir(parents=True, exist_ok=True)
+    ds.to_netcdf(cache)
+    return ds[["tide_amplitude", "tide_phase"]]
