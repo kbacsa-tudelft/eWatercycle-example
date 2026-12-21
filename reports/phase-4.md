@@ -193,7 +193,9 @@ Grevelingen with a tide around a mean of +1.08 m NAP; the real lake is closed an
 - Manning 0.024, CFL 0.7, `dtMax` 60 s, his output every 10 min, map output every 30 min (single
   precision, without edge velocities, fluxes, viscosity and friction: the full default set was 4
   GB for 8 days).
-- Not yet included: ERA5 meteo (regridding code on the unmerged Phase 5 branch).
+- ERA5 meteo (`meteo=True`, storm runs): wind and pressure from master `/meteo` on the 10 km RD
+  grid as `meteo.nc` (`airpressure_windx_windy`), default Smith & Banke wind drag, `PavBnd` off.
+  Checked on Ciara 2020-02-07..11 (decision log 2026-12-21).
 
 **Runs** (2019-03-01 to 2019-03-09, image `sha256:4c243411...`, PC, 6 OpenMP threads):
 - `runs/dflowfm_stageA`: first grid, no barrier. 22,603 steps, average 30.6 s, 16 setbacks,
@@ -314,7 +316,7 @@ D-Flow FM interpolates every computational step).
 ## Open items
 
 - D-Flow FM Stage A follow-ups:
-  - ERA5 meteo: after the Phase 5 merge.
+  - ~~ERA5 meteo~~: done 2026-12-21 (decision log).
   - Rijkswaterstaat Oosterschelde D-Flow FM 2D v2024 schematisation for the barrier (owner request
     via the IPLO servicedesk).
   - Saeftinghe: water trapped in low marsh ground at low tide (also noted in Phase 6).
