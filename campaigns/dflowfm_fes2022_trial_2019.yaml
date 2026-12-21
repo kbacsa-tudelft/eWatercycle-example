@@ -1,0 +1,23 @@
+# Trial of FES2022 as the boundary tide with D-Flow FM (as fes2022_trial_2019.yaml for SFINCS):
+# one spring-neap cycle of the calibration period, 1-17 Mar 2019, after 3 days of spin-up;
+# tide only, Oosterscheldekering open, sea boundary set live through BMI (5 substeps).
+# Manning 0.030 (best of dflowfm_calibration_2019 with FES2014) and 0.026 (in case a larger
+# FES2022 tide moves the optimum). Compare with run_20261221_003 (FES2014, 0.030) on the same
+# window: scripts/compare_tide_models.py --start 2019-03-01 --end 2019-03-18.
+# Needs all 34 FES2022 constituents in data/raw/fes/fes2022 (python -m zeeland.ingest.fes
+# --version fes2022); with fewer, tide.boundary_constituents refuses and every run fails.
+# Expectation: FES2022 M2 at the boundary points is 0.4-6 % (mean 2.7 %) above FES2014.
+name: dflowfm_fes2022_trial_2019
+cpus_per_run: 4
+defaults:
+  model: dflowfm
+  start: "2019-02-26"
+  end: "2019-03-18"
+  spinup_days: 3
+  boundary: tide
+  tide_model: fes2022
+  map_interval: 0
+  substeps: 5
+runs:
+  - {label: dfm n0.030 fes2022, parameters: {manning: 0.030}}
+  - {label: dfm n0.026 fes2022, parameters: {manning: 0.026}}
