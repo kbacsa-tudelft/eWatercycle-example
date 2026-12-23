@@ -8,6 +8,7 @@
 name: storms_2020_2023
 cpus_per_run: 4
 defaults:
+  tide_model: fes2014  # as run and reported; the config default is fes2022 since 2026-12-23
   spinup_days: 3
   discharge: true
   parameters: {manning: 0.030, dtmapout: 86400}

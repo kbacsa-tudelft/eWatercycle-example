@@ -7,6 +7,7 @@
 name: dflowfm_calibration_2019
 cpus_per_run: 4
 defaults:
+  tide_model: fes2014  # as run and reported; the config default is fes2022 since 2026-12-23
   model: dflowfm
   start: "2019-02-26"
   end: "2019-05-01"

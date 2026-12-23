@@ -2,7 +2,8 @@
 # earlier; where they agree (< 1 cm) the model has forgotten its initial state.
 name: spinup_2019
 cpus_per_run: 4
-defaults: {end: "2019-03-09", boundary: tide, spinup_days: 3}
+# tide_model fes2014: as run and reported; the config default is fes2022 since 2026-12-23.
+defaults: {end: "2019-03-09", boundary: tide, tide_model: fes2014, spinup_days: 3}
 runs:
   - {label: start_0226, start: "2019-02-26"}
   - {label: start_0301, start: "2019-03-01"}

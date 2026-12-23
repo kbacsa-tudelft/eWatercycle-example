@@ -4,6 +4,7 @@
 name: field_2021
 cpus_per_run: 4
 defaults:
+  tide_model: fes2014  # as run and reported; the config default is fes2022 since 2026-12-23
   start: "2021-07-12"
   end: "2021-07-14"
   boundary: tide

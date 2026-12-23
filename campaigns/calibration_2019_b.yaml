@@ -4,6 +4,7 @@
 name: calibration_2019_b
 cpus_per_run: 4
 defaults:
+  tide_model: fes2014  # as run and reported; the config default is fes2022 since 2026-12-23
   start: "2019-02-26"
   end: "2019-05-01"
   boundary: tide

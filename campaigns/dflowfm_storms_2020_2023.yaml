@@ -6,8 +6,7 @@
 # Oosterscheldekering closes and reopens through BMI (barrier_control) in both runs of a pair.
 # No map output (map_interval 0); gauges every 10 min.
 # ERA5 meteo checked on Ciara 2020-02-07..11 (decision log 2026-12-21).
-# MANNING: set to the value chosen from dflowfm_calibration_2019 before running; the
-# placeholder below makes every run fail when the case is written.
+# Boundary tide: FES2022 (config default since 2026-12-23).
 name: dflowfm_storms_2020_2023
 cpus_per_run: 4
 defaults:
@@ -16,7 +15,7 @@ defaults:
   map_interval: 0
   substeps: 5
   barrier_control: true
-  parameters: {manning: MANNING_FROM_SWEEP}
+  parameters: {manning: 0.030}  # best M2 cost in dflowfm_calibration_2019 (decision log 2026-12-23)
 runs:
   - {label: dfm ciara storm, event: ciara_2020, start: "2020-02-01", end: "2020-02-14", boundary: tide_surge, meteo: true}
   - {label: dfm ciara tide, event: ciara_2020, start: "2020-02-01", end: "2020-02-14", boundary: tide}

@@ -1,6 +1,6 @@
 # Phase 5 report: simulations (calibration, validation, storms)
 
-Date: 2026-12-03 · Machines: personal computer (Fedora Linux, 8 cores) and the VM (16 cores,
+Date: 2026-12-03, D-Flow FM sections updated 2026-12-23 · Machines: personal computer (Fedora Linux, 8 cores) and the VM (16 cores,
 64 GB) · Status: **interim**. The model is SFINCS v2.0.2, standing in for D-Flow FM (Phase 4),
 run through eWaterCycle (`zeeland.plugin.sfincs.Sfincs`). All runs are stored in the master
 dataset v0.2.0 under `/runs/`, with provenance. The `/stations` checksum is unchanged
@@ -150,14 +150,46 @@ largest difference over the nine gauges 30 cm after 6 h, 1.6 cm after 18 h, 0.8 
 1 day and 0.26 cm after 4 days. The 3-day spin-up of the SFINCS runs is kept. Wall clock
 42-50 min for 8-11 days, two runs side by side on 4 threads each.
 
+**Calibration** (VM, campaign `dflowfm_calibration_2019`, run_20261221_001–004; Mar–Apr 2019
+after 3 days spin-up, tide only, FES2014; about 2.5 h per run, 4 side by side):
+
+| Manning (s m-1/3) | 0.022 | 0.026 | **0.030** | 0.034 |
+| --- | --- | --- | --- | --- |
+| M2 cost (m), all gauges | 0.357 | 0.298 | **0.289** | 0.328 |
+| M2 amplitude error range (m) | −0.26 to −0.07 | −0.29 to −0.11 | −0.31 to −0.14 | −0.38 to −0.14 |
+| M2 phase within 10° | 6 of 9 | 7 of 9 | 8 of 9 | 9 of 9 |
+| RMSE Vlissingen / Hansweert (m) | 0.39 / 0.48 | 0.39 / 0.42 | 0.41 / 0.42 | 0.44 / 0.47 |
+
+The chosen value is again **0.030** (decision log 2026-12-23); the minimum lies inside the
+range, so no follow-up sweep is needed. At 0.030 every phase is within ~3° except Bath (−6.5°)
+and Stavenisse (−12.5°), and the M2 amplitude is 14–31 cm too small at every gauge, so no gauge
+meets both targets. Bias is within ±0.11 m. With SFINCS (no barrier) Stavenisse had almost no
+amplitude error, so the simplified Oosterscheldekering probably damps the Eastern Scheldt tide.
+
+**FES2022 trial** (VM, campaign `dflowfm_fes2022_trial_2019`, run_20261223_001 / _002; compared
+on 1–18 Mar 2019 with `scripts/compare_tide_models.py`, tables in
+`reports/figures/phase5/dflowfm_fes2022_trial.md`):
+
+| Manning | M2 cost FES2014 → FES2022 (m) | Gauges meeting both M2 targets |
+| --- | --- | --- |
+| 0.030 | 0.246 → **0.216** | 0 → 1 (Brouwersdam) |
+| 0.026 | 0.249 → 0.237 | 0 → 1 (Brouwersdam) |
+
+FES2022 brings the M2 amplitude 2–5 cm closer at every gauge (its M2 at the boundary points is
+0.4–6.3% higher than FES2014's). The coastal gauges remain 17–25 cm short at Manning 0.030 and
+Stavenisse stays about 11° late. FES2022 is the default boundary tide from 2026-12-23
+(decision log); older campaigns pin `tide_model: fes2014` so they reproduce as reported.
+
 ## Open items
 
-- Boundary tide amplitude: owner decision on FES scaling, FES2022 or a boundary further offshore.
-  Without it the M2 and RMSE targets cannot be met with SFINCS.
+- Boundary tide amplitude: FES2022 adopted (2026-12-23) but the coast is still 17–25 cm short
+  in M2 with D-Flow FM. Owner decision on FES amplitude scaling or nesting in DCSM-FM (or a
+  boundary further offshore); without it the M2 and RMSE targets cannot be met.
 - Oosterscheldekering: not represented, so closures cannot be modelled. Deferred, probably to
   D-Flow FM (decision log).
 - Validation over a full year (spec default) instead of 2 months: about 30 h on the VM.
 - DVC remote: needs the VM SSH host and data-disk path. Until then the PC master is the
   reference.
-- D-Flow FM: rerun the campaigns when a build is available. The campaign files, forcing and
-  analysis carry over.
+- D-Flow FM: spin-up, calibration and the FES2022 trial are done. Next: the storm campaign
+  (`campaigns/dflowfm_storms_2020_2023.yaml`, Manning 0.030, FES2022, ERA5 meteo, barrier
+  closing through BMI) and the validation run.

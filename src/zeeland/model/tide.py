@@ -1,4 +1,5 @@
-"""Tide-only boundary water levels: FES2014 constituents from master /boundary, via hatyan.
+"""Tide-only boundary water levels: FES constituents (FES2014 from master /boundary, or FES2022
+from the data/model/tide cache, `tide_model` in the model config), via hatyan.
 
 Water level (m NAP) = mean level of the point + astronomical tide. The mean level is the mean of
 the GTSM total water level over the whole master period (2018-2023) at that point, so the
@@ -156,6 +157,8 @@ def sea_levels(kind: str, window: xr.Dataset, total: xr.DataArray, start, end,
         if kind == "tide_surge":
             wl = wl + gtsm_surge(full, start, end)
             wl.attrs = {"long_name": "mean level + FES2014 tide + GTSM surge", "units": "m"}
+        # the level helpers name FES2014 (the master version); label the version used
+        wl.attrs["long_name"] = wl.attrs["long_name"].replace("FES2014", tide_model.upper())
     elif kind == "total":
         wl = total
     else:
