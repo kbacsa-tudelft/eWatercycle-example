@@ -67,7 +67,7 @@
   <p>D-Flow FM model of the Zeeland delta (unstructured grid, 100-800 m cells, Western Scheldt to
     Doel, Eastern Scheldt with the Oosterscheldekering), run through eWaterCycle with the sea
     boundary set every 10 minutes through BMI. Calibration and validation runs are tide only
-    (FES2014 + mean level, Scheldt discharge); storm runs add GTSM surge and ERA5 wind and
+    (FES2022 + mean level, FES2014 before 23 Dec 2026; Scheldt discharge); storm runs add GTSM surge and ERA5 wind and
     pressure, and close the barrier. Earlier runs used SFINCS, the stand-in before D-Flow FM was
     built (the model of each run is in its provenance). Runs are compared with Rijkswaterstaat
     gauges after the spin-up. Levels are in m NAP, times in UTC.</p>
@@ -92,10 +92,11 @@
     <div>
       <div class="card"><b>Grid</b><table id="setup-grid"></table></div>
       <div class="card"><b>Structures</b>
-        <p class="muted">The Oosterscheldekering and other barriers are not modelled as
-          structures: the grid holds only the bed level at their location, so the barrier is
-          always open. That is acceptable for tide-only runs; storm runs with a closure will
-          need it.</p></div>
+        <p class="muted">D-Flow FM: the Oosterscheldekering as thin dams along its axis and one
+          general structure (gate) per opening (Hammen, Schaar, Roompot; OpenStreetMap geometry).
+          Open in tide-only runs; in storm runs the gates close and reopen through BMI (closure
+          control). The closure dams (Brouwersdam, Philipsdam, Oesterdam) are land. SFINCS runs
+          had no barrier: the grid held only the bed level, so it was always open.</p></div>
     </div>
   </div>
   <h2>Boundary forcing points</h2>
@@ -169,8 +170,8 @@
     <p class="muted">Storm run: tide + surge boundary, ERA5 wind and pressure, Scheldt discharge;
       twin: tide only. Peak error and timing against the observed peak (model searched within
       12 h). Surge = storm run minus twin, observed surge = observations minus a tidal
-      prediction of the year. * = at or behind the Oosterscheldekering, open in the model but
-      closed during the event: not judged. Peak errors are dominated by the too-small model
+      prediction of the year. * = at or behind the Oosterscheldekering, open in the model (SFINCS,
+      no closure control) but closed during the event: not judged. Peak errors are dominated by the too-small model
       tide (see Tidal constituents).</p></div>
   <div id="sk-static"></div>
 </section>
@@ -294,12 +295,10 @@ function overview() {
 
 // ---------- Setup
 function setup() {
-  const s = D.setup, g = s.grid;
+  const s = D.setup;
   $("setup-fig").innerHTML = figure(s.figure, "Model setup");
-  $("setup-grid").innerHTML = [["Active cells", g.active_cells.toLocaleString("en")],
-    ["Resolution", `${g.resolution_m} m (uniform)`], ["Grid", `${g.cols} × ${g.rows} cells, ${g.extent_km[0]} × ${g.extent_km[1]} km`],
-    ["Open boundary cells", g.boundary_cells], ["Bed level range", `${g.bed_min_m} to ${g.bed_max_m} m NAP`],
-    ["Boundary forcing points", s.boundary.length]].map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join("");
+  $("setup-grid").innerHTML = [...s.grid, ["Boundary forcing points", s.boundary.length]]
+    .map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join("");
   sortable($("setup-bnd"), [{ k: "id", t: "Point" },
     { k: "lat", t: "Lat", cell: num("lat", 4) }, { k: "lon", t: "Lon", cell: num("lon", 4) },
     { k: "M2_amp_m", t: "M2 amp (m)", cell: num("M2_amp_m", 3) }, { k: "M2_phase_deg", t: "M2 phase (°)", cell: num("M2_phase_deg", 1) },

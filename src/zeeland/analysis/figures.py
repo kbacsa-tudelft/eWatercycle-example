@@ -276,8 +276,32 @@ def skill_map(table: pd.DataFrame, run: Run, out: Path) -> None:
     plt.close(fig)
 
 
+def is_dflowfm(run: Run) -> bool:
+    return str(run.attrs.get("model", "")).startswith("D-Flow FM")
+
+
+def dflowfm_mesh() -> dict:
+    """D-Flow FM grid of the Phase 4 case: cell polygons (m RD), cell bed level (mean of the
+    node values, BedlevType 3) and cell size (square root of the cell area)."""
+    import xugrid as xu
+
+    from zeeland.model.dflowfm import face_centres
+    from zeeland.model.mesh import NET_FILE
+
+    uds = xu.open_dataset(NET_FILE)
+    grid = uds.ugrid.grid
+    _, _, z = face_centres(grid, uds[f"{grid.name}_node_z"].values)
+    fn = grid.face_node_connectivity
+    polys = [np.column_stack([grid.node_x[r[r != grid.fill_value]],
+                              grid.node_y[r[r != grid.fill_value]]]) for r in fn]  # fmt: skip
+    return {"polys": polys, "bed": z, "size": np.sqrt(grid.area)}
+
+
 def setup(run: Run, out: Path) -> None:
-    """Model domain and bed level, open boundary, master boundary points, gauges."""
+    """Model grid and bed level, open boundary, master boundary points, gauges (and for D-Flow
+    FM the Oosterscheldekering)."""
+    if is_dflowfm(run):
+        return setup_dflowfm(run, out)
     tree = open_master()
     bnd = tree["boundary"].to_dataset()
     from pyproj import Transformer
@@ -340,6 +364,69 @@ def setup(run: Run, out: Path) -> None:
     plt.close(fig)
 
 
+def _gauges_and_points(ax, run: Run) -> None:
+    from pyproj import Transformer
+
+    bnd = open_master()["boundary"].to_dataset()
+    bx, by = Transformer.from_crs("EPSG:4326", "EPSG:28992", always_xy=True).transform(
+        bnd["lon"].values, bnd["lat"].values
+    )
+    ax.scatter(bx, by, s=40, marker="s", color=SERIES[1], edgecolors=INK, linewidths=0.6,
+               label="Boundary forcing points (master /boundary)", zorder=3)  # fmt: skip
+    for s in run.model.columns:
+        gx, gy = run.xy[s]
+        ax.scatter(gx, gy, s=50, color=SURFACE, edgecolors=INK, linewidths=1.0, zorder=4,
+                   label="Validation gauges" if s == run.model.columns[0] else None)  # fmt: skip
+        ax.annotate(run.station_name[s], (gx, gy), xytext=(6, 4), textcoords="offset points",
+                    fontsize=7, color=INK)  # fmt: skip
+
+
+def setup_dflowfm(run: Run, out: Path) -> None:
+    """D-Flow FM grid coloured by bed level, open boundary, boundary points, gauges and the
+    Oosterscheldekering (thin dams and the three gate openings) when the run has it."""
+    from matplotlib.collections import PolyCollection
+
+    from zeeland.model.dflowfm import barrier
+
+    cfg = load_config()
+    mesh = dflowfm_mesh()
+    fig, ax = plt.subplots(figsize=(9, 8))
+    pc = PolyCollection(mesh["polys"], array=mesh["bed"], cmap="Blues_r", edgecolors="face",
+                        linewidths=0.1)  # fmt: skip
+    pc.set_clim(-40, 4)
+    ax.add_collection(pc)
+    xy = np.concatenate(mesh["polys"])
+    ax.set_xlim(xy[:, 0].min() - 2000, xy[:, 0].max() + 2000)
+    ax.set_ylim(xy[:, 1].min() - 2000, xy[:, 1].max() + 2000)
+    e, ob = cfg["extent"], cfg["domain"]["open_boundary"]
+    ax.plot([e["xmin"]] * 2, ob["west_y"], color=SERIES[1], lw=2.5, label="Open boundary", zorder=2)
+    ax.plot(ob["north_x"], [e["ymax"]] * 2, color=SERIES[1], lw=2.5, zorder=2)
+    _gauges_and_points(ax, run)
+    has_barrier = "Oosterscheldekering" in str(run.attrs.get("barrier", ""))
+    if has_barrier:
+        dams, gates = barrier(cfg["crs"])
+        for i, line in enumerate(dams.values()):
+            ax.plot(line[:, 0], line[:, 1], color=INK, lw=2.0, zorder=5,
+                    label="Oosterscheldekering: thin dam" if i == 0 else None)  # fmt: skip
+        for i, g in enumerate(gates):
+            ax.plot(g.xcoordinates, g.ycoordinates, color=SERIES[2], lw=3.5, zorder=6,
+                    label="Oosterscheldekering: gate openings" if i == 0 else None)  # fmt: skip
+    ax.set_aspect("equal")
+    ax.set_xlabel("x RD New (m)")
+    ax.set_ylabel("y RD New (m)")
+    ax.grid(False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=3, fontsize=8, frameon=False)
+    fig.colorbar(pc, ax=ax, shrink=0.6, label="Bed level (m NAP)")
+    fig.subplots_adjust(bottom=0.17)
+    size = mesh["size"]
+    ax.set_title(
+        f"Model setup (D-Flow FM): {len(size):,} cells, {size.min():.0f}-{size.max():.0f} m (√area)"
+        + (", Oosterscheldekering with 3 gate openings" if has_barrier else "")
+    )
+    fig.savefig(out / "setup.png")
+    plt.close(fig)
+
+
 def peak_window(run: Run, days: float = 3.0) -> tuple:
     """`days` around the highest observed level at Vlissingen (or the first gauge)."""
     s = "vlissingen" if "vlissingen" in run.obs else run.obs.columns[0]
@@ -361,6 +448,20 @@ def run_sources(run: Run) -> str:
         "Rijkswaterstaat water level gauges, 10-min, m NAP, master dataset "
         f"v{a.get('master_version', '?')} /stations (data/raw/rws_gauges/SOURCE.md)."
     )
+
+
+SETUP_SFINCS = (
+    "Model domain (200 m grid) with bed level (vaklodingen, AHN and EMODnet, m NAP), open "
+    "boundary cells, master /boundary forcing points (GTSM mean level, FES tide) and the "
+    "validation gauges. Not run-specific."
+)
+SETUP_DFLOWFM = (
+    "D-Flow FM grid (data/model/dflowfm/zeeland_net.nc) coloured by cell bed level (mean of the "
+    "node values from vaklodingen, AHN and EMODnet, m NAP), the open boundary (west and north "
+    "edges), master /boundary forcing points (GTSM mean level, FES tide), the validation gauges "
+    "and the Oosterscheldekering as thin dams with three gate openings (general structures, "
+    "OpenStreetMap geometry). Not run-specific."
+)
 
 
 def write_captions(run: Run, out: Path, springneap: tuple, peak: tuple) -> None:
@@ -387,9 +488,7 @@ def write_captions(run: Run, out: Path, springneap: tuple, peak: tuple) -> None:
         ("skill.csv, skill.md", "Per gauge: RMSE, bias, correlation, amplitude ratio, lag and, "
          "for runs of at least a spring-neap cycle, M2/S2/M4 errors (model minus observed)."),
         ("skill_map.png", f"Gauges on the model domain, coloured by {what}."),
-        ("setup.png", "Model domain (200 m grid) with bed level (vaklodingen, AHN and EMODnet, "
-         "m NAP), open boundary cells, master /boundary forcing points (FES2014 tide, GTSM mean "
-         "level) and the validation gauges. Not run-specific."),
+        ("setup.png", SETUP_DFLOWFM if is_dflowfm(run) else SETUP_SFINCS),
     ]  # fmt: skip
     text = f"# Figure captions: {run.run_id}\n\n{head}\n\n{run_sources(run)}\n\n"
     text += "".join(f"- **{f}**: {c}\n" for f, c in entries)
@@ -690,7 +789,9 @@ def storm_figures(event: str, out_root: Path = OUT) -> Path:
             lo, hi = ax.get_ylim()
             ax.set_ylim(lo, hi + 0.25 * (hi - lo))
         barrier = (
-            " (barrier open in the model, closed in reality)" if s in storms.BARRIER_GAUGES else ""
+            " (barrier open in the model, closed in reality)"
+            if s in storms.BARRIER_GAUGES and not storms.barrier_closes(pair["storm"])
+            else ""
         )
         ax1.set_title(f"{names[s]}{barrier}: storm {event}")
         fig.autofmt_xdate()

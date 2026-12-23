@@ -1,15 +1,17 @@
 # Phase 6 report: figures, map and dashboard
 
-Date: 2026-12-03 · Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**.
-Model results are from SFINCS, the stand-in for D-Flow FM. Storm figures and animations cover
-the three Phase 5 events (Ciara, Corrie, Pia).
+Date: 2026-12-03, D-Flow FM update 2026-12-23 · Machine: personal computer (Fedora Linux, 8
+cores) · Status: **interim**. Up to 2026-12-03 the model results were from SFINCS, the stand-in
+for D-Flow FM; the D-Flow FM update (section "D-Flow FM update" below) adds the D-Flow FM setup
+figure, D-Flow FM field runs and animations, and the offline browser check. Storm figures and
+animations cover the three Phase 5 events (Ciara, Corrie, Pia).
 
 ## What was done
 
 All outputs regenerate with one command from the master dataset (v0.2.0) and the run folders:
 
 ```bash
-python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 min on the PC
+python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 13 min on the PC (2026-12-23)
 ```
 
 - **Figures** (`zeeland.analysis.figures`). One function per figure, taking a `run_id`.
@@ -50,7 +52,8 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
   - Provenance: per run, with "Copy as JSON", plus the decision log.
 
   `--single-file` writes a copy with everything inlined except the map. The whole folder
-  is 64 MB, against the spec limit of about 100 MB (the four animations take most of it).
+  is 61 MB (2026-12-23, D-Flow FM animations 20 MB of it), against the spec limit of about
+  100 MB.
 - **Field runs** (run locally with `--no-write`, not stored in the master; map output every
   10 minutes with velocity, `storevel = 1`; eWaterCycle check passed for all):
   - `campaigns/field_2021.yaml`: 12–14 July 2021, tide only, Manning 0.030
@@ -71,17 +74,17 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
 | Skill map | Done, on the model domain (matplotlib). No cartopy/contextily basemap: the domain outline is clearer and needs no tiles. |
 | Field maps | Done: water level and depth-averaged velocity at the four moments, for the tidal day and each storm (high water = the storm peak); the Fields page selects the field run. |
 | Animation | Frame animations on the map (no MP4: decision log), chosen in the map sidebar: one tidal day (13 Jul 2021) and two days around each storm peak (Ciara 9-10 Feb 2020, Corrie 31 Jan-1 Feb 2022, Pia 21-22 Dec 2023), every 10 min. Each has its own colour scale (storms up to +4 m NAP). For sharing: `figures --gif runs/<run_id>` writes a light GIF per storm (96 frames every 30 min, 704 × 558 px, about 1 MB each: Ciara 1.09 MB, Corrie 1.00 MB, Pia 0.87 MB). |
-| Model setup figure | Done. The Oosterscheldekering is not drawn: it is not represented in the SFINCS grid. |
+| Model setup figure | Done. SFINCS runs: the 200 m domain (the Oosterscheldekering is not represented). D-Flow FM runs: the D-Flow FM grid coloured by cell bed level, the open boundary and the Oosterscheldekering (thin dams and the three gate openings). |
 
 ## Acceptance checks
 
 | Check | Result |
 | --- | --- |
-| All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 18 runs, the comparison, the field maps, the storm table and the storm figures (about 4 min). |
-| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 23 files (18 runs, 1 comparison, 1 field run, 3 storm events). |
-| Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Partly checked**: every page was rendered from `file://` in headless Firefox and screenshotted. Not checked: Chrome, the browser console, and the network actually switched off. The map's basemap tiles need the network; all data layers are local. |
+| All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 26 runs, the comparison, the field maps, the storm table, the storm figures and the map animations (13 min on 2026-12-23, most of it resampling the four D-Flow FM field runs for the animations; 4 min with SFINCS only). |
+| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 39 files on 2026-12-23 (26 stored runs, 9 field runs, 1 comparison, 3 storm events). |
+| Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Pass in Chrome**: `scripts/check_dashboard_offline.py` opens all 8 pages and the map from `file://` in Google Chrome for Testing 156 (headless) with all network traffic blocked, and reads the console: 0 messages, 0 errors (`reports/figures/dashboard_check/`, with screenshots). Only the map's basemap stays grey offline; all data layers are local. **Firefox**: rendered from `file://` in headless Firefox on 2026-12-03, console not read (no Firefox automation on the PC). |
 | Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for the 18 runs. Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
-| Storing a new run updates the dashboard without manual steps | **Implemented, not yet exercised**: the rebuild runs after the next stored campaign or `--store`. |
+| Storing a new run updates the dashboard without manual steps | **Pass**: exercised on 2026-12-21 (D-Flow FM calibration) and 2026-12-23 (FES2022 trial): `--store` rebuilt the dashboard, which then listed all 26 master runs. |
 
 ## Findings
 
@@ -100,8 +103,29 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 2.5 
   owner's request with `scripts/fix_run_boundary.py`: attributes only, a dated note per run,
   a line in the master history, and the /stations checksum unchanged.
 
+## D-Flow FM update (2026-12-23)
+
+- **Setup figure** (`figures.setup`): model-aware. For a D-Flow FM run it draws the D-Flow FM
+  grid (53,814 cells, about 70-800 m as √area) coloured by cell bed level, the open boundary,
+  the master boundary points, the gauges and the Oosterscheldekering. The dashboard's Model
+  setup page lists the grid of the default run's model.
+- **Field runs with D-Flow FM** (PC, `--no-write --start-number 101` so their ids cannot clash
+  with runs made on the VM the same day): `campaigns/field_dflowfm_2021.yaml` (tidal day,
+  run_20261223_101, 6 min) and `campaigns/field_dflowfm_storms_2020_2023.yaml` (Ciara, Corrie,
+  Pia with tide_surge FES2022, ERA5 meteo and the barrier closing through BMI,
+  run_20261223_102-104), FES2022, Manning 0.030, map output every 10 min. D-Flow FM cells are
+  sampled onto the 200 m grid for the field maps and the map animations
+  (`zeeland.analysis.fields`).
+- **Dashboard fields**: the latest field run per event (tidal day, each storm) is shown, so the
+  D-Flow FM field runs replace the SFINCS ones; the SFINCS field maps stay in their run
+  folders under `reports/figures/`.
+- **Offline check**: `scripts/check_dashboard_offline.py` (see Acceptance checks).
+
 ## Open items
 
-- Check the dashboard in Chrome with the network off and the console open.
-- When D-Flow FM replaces SFINCS: rerun the field run and the campaigns. Figures and dashboard
-  need no change, because they read only the master and the run folders.
+- Firefox: read the console with the network off (manual; only Chrome is automated).
+- Default dashboard selection and setup page follow the latest run comparison, still the SFINCS
+  calibration vs validation. After the D-Flow FM validation (VM) is stored:
+  `python -m zeeland.analysis.figures --compare run_20261221_003 <validation run>` and rebuild.
+- Storm figures and the storm skill table switch to D-Flow FM once the D-Flow FM storm campaign
+  (VM) is stored.

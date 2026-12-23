@@ -12,8 +12,9 @@ on the same window (provenance attribute `event`; the storm run has `meteo` othe
   prediction (constituent list "year", nodal factors) from the observations of the calendar
   year, so both leave out the tide and the year's mean level;
 - RMSE of the storm run and of the twin against the observed water level.
-Gauges behind or at the Oosterscheldekering are flagged: the barrier is open in the model and
-was closed during all three events (decision log).
+Gauges behind or at the Oosterscheldekering are flagged when the barrier stays open in the
+model (SFINCS, or D-Flow FM without closure control): it was closed during all three events
+(decision log). D-Flow FM storm runs with closure control are judged there too.
 """
 
 import argparse
@@ -76,8 +77,14 @@ def peak(obs: pd.Series, model: pd.Series) -> dict:
     }
 
 
+def barrier_closes(run_id: str) -> bool:
+    """True when the run closed the Oosterscheldekering (D-Flow FM with closure control)."""
+    return "closure control" in str(open_master()[f"runs/{run_id}"].attrs.get("barrier", ""))
+
+
 def event_skill(storm_id: str, tide_id: str) -> pd.DataFrame:
     storm, tide = model_series(storm_id), model_series(tide_id)
+    flag_barrier = not barrier_closes(storm_id)
     obs_all = validation_stations()
     ids = list(map(str, obs_all["station_id"].values))
     names = dict(zip(ids, map(str, obs_all["station_name"].values), strict=True))
@@ -94,7 +101,7 @@ def event_skill(storm_id: str, tide_id: str) -> pd.DataFrame:
         r["surge_rmse_m"] = compare(model_surge, obs_surge)["rmse_m"]
         r["rmse_storm_run_m"] = compare(storm[s], obs)["rmse_m"]
         r["rmse_tide_run_m"] = compare(tide[s], obs)["rmse_m"]
-        r["barrier_affected"] = s in BARRIER_GAUGES
+        r["barrier_affected"] = flag_barrier and s in BARRIER_GAUGES
         rows[s] = r
     return pd.DataFrame.from_dict(rows, orient="index").rename_axis("station_id")
 
@@ -117,7 +124,7 @@ def write_tables(out=OUT) -> pd.DataFrame:
         "Peak and RMSE against observed water level (m NAP); surge: storm minus twin vs "
         "observations minus a hatyan tidal prediction of the year. Timing: model minus observed "
         "peak time (positive = model late). * = gauge at or behind the Oosterscheldekering, "
-        "open in the model but closed during the event: not judged.",
+        "open in the model (no closure control) but closed during the event: not judged.",
         "",
     ]
     for event, t in df.groupby("event", sort=False):

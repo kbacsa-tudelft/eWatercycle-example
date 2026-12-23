@@ -1,6 +1,7 @@
 """Run a campaign of model runs through eWaterCycle, in parallel, and store them in the master.
 
 Usage: python scripts/run_campaign.py campaigns/<name>.yaml [--no-write] [--cpus-per-run N]
+           [--start-number N]
        python scripts/run_campaign.py --store runs/<name>.json   (store runs made elsewhere)
 
 Campaign file:
@@ -54,12 +55,13 @@ RUNS = REPO_ROOT / "runs"
 SPRING_NEAP = pd.Timedelta(days=14.77)
 
 
-def next_run_ids(n: int, today: str | None = None) -> list[str]:
-    """The next n unused run ids for today, looking at the master /runs and at runs/."""
+def next_run_ids(n: int, today: str | None = None, first: int = 1) -> list[str]:
+    """The next n unused run ids for today, looking at the master /runs and at runs/, numbered
+    from `first` on (--start-number: a separate range for a second machine on the same day)."""
     today = today or datetime.now(UTC).strftime("%Y%m%d")
     used = set(open_master()["runs"].children) | {p.name for p in RUNS.glob("run_*")}
     numbers = [int(m.group(1)) for u in used if (m := re.match(rf"run_{today}_(\d{{3}})$", u))]
-    start = max(numbers, default=0) + 1
+    start = max([k for k in numbers if k >= first], default=first - 1) + 1
     return [f"run_{today}_{i:03d}" for i in range(start, start + n)]
 
 
@@ -198,6 +200,10 @@ def main() -> None:
     parser.add_argument("--no-write", action="store_true", help="do not store runs in the master")
     parser.add_argument("--cpus-per-run", type=int)
     parser.add_argument(
+        "--start-number", type=int, default=1, metavar="N", help="number run ids from N on "
+        "(e.g. 101 on the PC while the VM runs a campaign the same day; default 1)",
+    )  # fmt: skip
+    parser.add_argument(
         "--store", type=Path, metavar="SUMMARY", help="store the finished, not yet stored runs "
         "of a campaign summary (runs/<name>.json), e.g. after copying them from the VM",
     )  # fmt: skip
@@ -224,7 +230,7 @@ def main() -> None:
         defaults | r | {"parameters": defaults.get("parameters", {}) | r.get("parameters", {})}
         for r in camp["runs"]
     ]
-    for spec, run_id in zip(specs, next_run_ids(len(specs)), strict=True):
+    for spec, run_id in zip(specs, next_run_ids(len(specs), first=args.start_number), strict=True):
         spec["run_id"], spec["campaign"] = run_id, camp["name"]
 
     per_run = args.cpus_per_run or camp.get("cpus_per_run", 4)

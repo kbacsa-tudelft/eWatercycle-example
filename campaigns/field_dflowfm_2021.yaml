@@ -1,0 +1,19 @@
+# Phase 6 fields with D-Flow FM: water level and velocity for the field maps and the map
+# animation, not for skill. The tidal day of field_2021.yaml (SFINCS): one spring tide of the
+# validation period (Vlissingen springs 13-15 Jul 2021), 1-day spin-up, map output every 10 min
+# (water level, depth, cell velocity). Tide-only boundary (FES2022, config default), Manning
+# 0.030, barrier open as in calibration. Runs on the PC with --no-write; the map output stays
+# in the run folder. The campaign name starts with "field" so the dashboard picks it up.
+name: field_dflowfm_2021
+cpus_per_run: 4
+defaults:
+  model: dflowfm
+  start: "2021-07-12"
+  end: "2021-07-14"
+  boundary: tide
+  spinup_days: 1
+  map_interval: 600
+  substeps: 5
+  parameters: {manning: 0.030}
+runs:
+  - {label: dfm n0.030 field}

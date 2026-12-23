@@ -1,0 +1,20 @@
+# Phase 6 storm fields with D-Flow FM: the forcing of dflowfm_storms_2020_2023.yaml (tide_surge
+# boundary with FES2022, ERA5 wind and pressure, Scheldt lateral, Manning 0.030, the
+# Oosterscheldekering closing through BMI) with map output every 10 min, for 2 days around each
+# Vlissingen peak after a 2-day spin-up; same windows as field_storms_2020_2023.yaml (SFINCS).
+# Runs on the PC with --no-write; the map output stays in the run folder.
+name: field_dflowfm_storms_2020_2023
+cpus_per_run: 4
+defaults:
+  model: dflowfm
+  spinup_days: 2
+  boundary: tide_surge
+  meteo: true
+  barrier_control: true
+  map_interval: 600
+  substeps: 5
+  parameters: {manning: 0.030}
+runs:
+  - {label: dfm ciara field, event: ciara_2020, start: "2020-02-07", end: "2020-02-11"}  # peak 10 Feb 14:40
+  - {label: dfm corrie field, event: corrie_2022, start: "2022-01-29", end: "2022-02-02"}  # peak 31 Jan 13:40
+  - {label: dfm pia field, event: pia_2023, start: "2023-12-19", end: "2023-12-23"}  # peak 21 Dec 21:50

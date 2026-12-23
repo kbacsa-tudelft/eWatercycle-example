@@ -1,6 +1,6 @@
 # Storm skill per event and gauge
 
-Storm run: tide_surge boundary + ERA5 wind and pressure; twin: tide only (same window). Peak and RMSE against observed water level (m NAP); surge: storm minus twin vs observations minus a hatyan tidal prediction of the year. Timing: model minus observed peak time (positive = model late). * = gauge at or behind the Oosterscheldekering, open in the model but closed during the event: not judged.
+Storm run: tide_surge boundary + ERA5 wind and pressure; twin: tide only (same window). Peak and RMSE against observed water level (m NAP); surge: storm minus twin vs observations minus a hatyan tidal prediction of the year. Timing: model minus observed peak time (positive = model late). * = gauge at or behind the Oosterscheldekering, open in the model (no closure control) but closed during the event: not judged.
 
 ## ciara_2020 (run_20261203_008 vs run_20261203_003)
 

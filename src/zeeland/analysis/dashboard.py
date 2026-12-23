@@ -40,6 +40,7 @@ from zeeland.analysis.figures import (
     TARGET_M2_PHASE_DEG,
     TARGET_RMSE_M,
     Run,
+    dflowfm_mesh,
     field_maps,
     make_all,
     make_comparison,
@@ -154,19 +155,33 @@ def runs_data(run_ids: list[str]) -> tuple[list, dict, dict]:
 
 
 def setup_data(default_run: str | None) -> dict:
-    with xr.open_dataset(webmap.DOMAIN) as d:
-        active, res = d["active"].values == 1, float(d.attrs["resolution_m"])
-        bed = d["bed_level"].values[active]
-        grid = {
-            "active_cells": int(active.sum()),
-            "boundary_cells": int((d["boundary"].values == 1).sum()),
-            "resolution_m": res,
-            "rows": int(d.sizes["y"]),
-            "cols": int(d.sizes["x"]),
-            "extent_km": [round(d.sizes["x"] * res / 1000, 1), round(d.sizes["y"] * res / 1000, 1)],
-            "bed_min_m": round(float(np.nanmin(bed)), 1),
-            "bed_max_m": round(float(np.nanmax(bed)), 1),
-        }
+    """Setup figure and grid statistics (rows of label, value) of the default run's model."""
+    model = ""
+    if default_run:
+        model = str(open_master()[f"runs/{default_run}"].attrs.get("model", ""))
+    if model.startswith("D-Flow FM"):
+        mesh = dflowfm_mesh()
+        size, bed = mesh["size"], mesh["bed"]
+        grid = [
+            ["Model", "D-Flow FM (unstructured)"],
+            ["Cells", f"{len(size):,}"],
+            ["Cell size (√area)", f"{size.min():.0f} to {size.max():.0f} m"],
+            ["Bed level range", f"{bed.min():.1f} to {bed.max():.1f} m NAP"],
+            ["Oosterscheldekering", "thin dams + 3 gate openings (general structures)"],
+        ]
+    else:
+        with xr.open_dataset(webmap.DOMAIN) as d:
+            active, res = d["active"].values == 1, float(d.attrs["resolution_m"])
+            bed = d["bed_level"].values[active]
+            nx, ny = d.sizes["x"], d.sizes["y"]
+            grid = [
+                ["Model", "SFINCS (regular grid)"],
+                ["Active cells", f"{int(active.sum()):,}"],
+                ["Resolution", f"{res:.0f} m (uniform)"],
+                ["Grid", f"{nx} × {ny} cells, {nx * res / 1000:.1f} × {ny * res / 1000:.1f} km"],
+                ["Open boundary cells", str(int((d["boundary"].values == 1).sum()))],
+                ["Bed level range", f"{np.nanmin(bed):.1f} to {np.nanmax(bed):.1f} m NAP"],
+            ]
     fig = FIG / default_run / "setup.png" if default_run else None
     return {
         "figure": _rel(fig) if fig and fig.exists() else None,
@@ -184,7 +199,8 @@ def has_map(run_dir: Path) -> bool:
 
 def field_runs() -> list[Path]:
     """Finished runs of field_* campaigns that still have their map output, the latest per
-    label: tide-only first, then storms by date (from the run's forcing window)."""
+    event (the tidal day counts as one), so a newer model's field run replaces the older one:
+    tide-only first, then storms by date (from the run's forcing window)."""
     latest: dict[str, Path] = {}
     for prov_file in sorted(RUNS.glob("run_*/provenance.json")):
         prov = json.loads(prov_file.read_text())
@@ -194,7 +210,7 @@ def field_runs() -> list[Path]:
             and status in ("done", "stored")
             and has_map(prov_file.parent)
         ):
-            latest[prov.get("label", prov_file.parent.name)] = prov_file.parent  # sorted: latest
+            latest[prov.get("event") or "tide"] = prov_file.parent  # sorted: latest wins
 
     def order(run_dir: Path):
         prov = json.loads((run_dir / "provenance.json").read_text())
