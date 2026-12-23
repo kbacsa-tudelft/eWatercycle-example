@@ -1,8 +1,11 @@
 # Phase 5 report: simulations (calibration, validation, storms)
 
 Date: 2026-12-03, D-Flow FM sections updated 2026-12-23 · Machines: personal computer (Fedora Linux, 8 cores) and the VM (16 cores,
-64 GB) · Status: **interim**. The model is SFINCS v2.0.2, standing in for D-Flow FM (Phase 4),
-run through eWaterCycle (`zeeland.plugin.sfincs.Sfincs`). All runs are stored in the master
+64 GB) · Status: **interim**. The sections up to "Corrections and incidents" describe the first
+pass with SFINCS v2.0.2, standing in for D-Flow FM, run through eWaterCycle
+(`zeeland.plugin.sfincs.Sfincs`). "D-Flow FM rerun" repeats the whole run plan with D-Flow FM
+(`zeeland.plugin.dflowfm.DflowFM`): spin-up, calibration, FES2022 trial, validation and storms
+with the Oosterscheldekering closing. All runs are stored in the master
 dataset v0.2.0 under `/runs/`, with provenance. The `/stations` checksum is unchanged
 (`59856982…`).
 
@@ -79,7 +82,8 @@ open boundary close to the coast that error carries straight through to the gaug
 cannot raise the amplitude without spoiling the phase. Per the owner's decision, calibration
 tuned roughness only; correcting the boundary was ruled out (decision log). The candidates
 are: scale the FES amplitude at the boundary, try FES2022, move the boundary further offshore,
-or switch to D-Flow FM.
+or switch to D-Flow FM. FES2022 and D-Flow FM have been tried since (see "D-Flow FM rerun"):
+both help a little, and the amplitude deficit remains.
 
 ## Storms (owner's choice: Ciara 2020, Corrie 2022, Pia 2023)
 
@@ -107,7 +111,7 @@ Westkapelle):
 - **Surge definition:** the surge peaks here are the maximum non-tidal residual at any time.
   They are larger than Rijkswaterstaat's "opzet" at high water (0.9–1.9 m in
   `reports/storm_events.md`). Model and observations use the same definition.
-- **Not judged (barrier open in the model, closed in reality):** Roompot and Stavenisse.
+- **Not judged (barrier open in SFINCS, closed in reality):** Roompot and Stavenisse.
   - The model lets the surge into the Eastern Scheldt. At Stavenisse in Pia the model surge
     peak is 1.51 m against 1.31 m observed.
   - The 720-minute "timing" at Stavenisse for Pia is the search edge, not a real peak.
@@ -180,16 +184,70 @@ FES2022 brings the M2 amplitude 2–5 cm closer at every gauge (its M2 at the bo
 Stavenisse stays about 11° late. FES2022 is the default boundary tide from 2026-12-23
 (decision log); older campaigns pin `tide_model: fes2014` so they reproduce as reported.
 
+**Validation** (VM, campaign `dflowfm_validation_2021`, run_20261223_009 FES2022 /
+run_20261223_010 FES2014; Jul–Aug 2021 after 3 days spin-up, tide only, Manning 0.030, no
+tuning; about 2 h per run). Figures: `reports/figures/compare_run_20261221_003_vs_run_20261223_009/`
+(calibration vs validation, the dashboard default) and
+`reports/figures/phase5/dflowfm_fes2022_validation.md` (FES2014 vs FES2022, same window):
+
+| Target (spec section 8) | Calibration 2019 (FES2014) | Validation 2021, FES2014 | Validation 2021, **FES2022** |
+| --- | --- | --- | --- |
+| M2 amplitude within 10 cm | 0 of 9 | 0 of 9 | 0 of 9 |
+| M2 phase within 10° | 8 of 9 | 8 of 9 | 7 of 9 (Bath −10.0°, Stavenisse −13°) |
+| RMSE < 0.15 m, Vlissingen / Hansweert | 0.41 / 0.42 m: **no** | 0.33 / 0.34 m: **no** | 0.31 / 0.32 m: **no** |
+
+On the same window FES2022 beats FES2014 at every gauge: M2 amplitude 2–4 cm closer
+(Vlissingen −37 → −34 cm) and RMSE 0.01–0.02 m lower. The M2 amplitude is still 14–34 cm short
+(coast −32 to −34 cm, Brouwersdam and Stavenisse −14 to −15 cm), slightly more than in the
+2019 calibration. The deficit is a property of the boundary, not of the period.
+
+**Storms** (VM, campaign `dflowfm_storms_2020_2023`, run_20261223_003–008; same events and
+windows as SFINCS; FES2022, Manning 0.030, ERA5 wind and pressure; barrier closing through BMI in
+both runs of a pair; 26–29 min per run). Full table: `reports/figures/phase5/storm_skill.md`.
+
+Open-coast and Western Scheldt gauges (as in the SFINCS table above):
+
+| Event | Peak error (m) | Peak timing (min, + = late) | Surge peak model / observed | Surge RMSE (m) | RMSE storm run / tide twin (m) |
+| --- | --- | --- | --- | --- | --- |
+| Ciara, Feb 2020 | −0.43 to −0.68 | −30 to +50 | 77–88 % | 0.10–0.17 | 0.23–0.36 / 0.59–0.77 |
+| Corrie, Jan 2022 | −0.60 to −0.82 | −10 to +30 | 87–96 % | 0.10–0.15 | 0.28–0.39 / 0.54–0.67 |
+| Pia, Dec 2023 | −0.59 to −0.78 | −40 to 0 | 88–96 % | 0.08–0.14 | 0.30–0.46 / 0.52–0.72 |
+
+Mean over the gauges outside the barrier, D-Flow FM vs SFINCS: peak error 0.44 vs 0.59 m (Ciara),
+0.64 vs 0.77 m (Corrie), 0.61 vs 0.66 m (Pia); RMSE of the storm run 0.26 vs 0.31, 0.31 vs
+0.34, 0.34 vs 0.38 m. Surge RMSE is the same as in SFINCS to within 0.01 m per gauge.
+
+- **Peaks** are 0.1–0.2 m closer than with SFINCS but still 0.4–0.8 m low: about 0.3 m is the
+  tide amplitude deficit (validation), the rest is a 0.2–0.5 m shortfall of the surge peak that
+  SFINCS shares, so it lies in the forcing (GTSM residual at the boundary or ERA5 wind drag), not in
+  the model.
+- **Barrier gauges are now judged.** The closure is modelled, and the storm run follows the
+  observed level at Stavenisse through the closure. RMSE Stavenisse: 0.26 / 0.40 / 0.32 m
+  (SFINCS 0.44 / 0.42 / 0.44 m); Roompot 0.20 / 0.25 / 0.27 m.
+- **Closure timing.** The model closes on a perfect forecast of +3.0 m NAP at Roompot Buiten,
+  3 h ahead: Ciara 2020-02-10 10:00 (real: shortly after 12:00), Corrie 2022-01-31 08:30 (real:
+  10:25), Pia 2023-12-21 16:50 (real: no time published). It closes about 2 h early, which
+  keeps the basin about 0.3–0.5 m below the observed level during the closure.
+- **Surge at Stavenisse is not valid.** The tide-only twin closes at the same time (the criterion is
+  observed) but reopens on its own levels, at a different time from the storm run: Ciara 07:20 the
+  next day instead of 18:10, Corrie 17:00 instead of 04:10 the next day, Pia 13:10 instead of
+  11:50. While one run is closed and the other open, storm minus twin is not a surge: Ciara shows a
+  3.90 m "model surge" at Stavenisse (observed 1.65 m). The surge columns for Stavenisse are not
+  used; its water-level peak and RMSE are valid. Making the twin replay the storm run's gate
+  times was considered and not done (owner, 2026-12-23; decision log).
+- The 720-minute "timing" at Stavenisse for Pia is again the search edge, not a real peak.
+
 ## Open items
 
 - Boundary tide amplitude: FES2022 adopted (2026-12-23) but the coast is still 17–25 cm short
   in M2 with D-Flow FM. Owner decision on FES amplitude scaling or nesting in DCSM-FM (or a
   boundary further offshore); without it the M2 and RMSE targets cannot be met.
-- Oosterscheldekering: not represented, so closures cannot be modelled. Deferred, probably to
-  D-Flow FM (decision log).
+- Oosterscheldekering: modelled in D-Flow FM (general structures, closure through BMI). The
+  closure is about 2 h early against the storm reports; the schematisation is simplified
+  (Stavenisse M2 phase −13°). Rijkswaterstaat's Oosterschelde model was requested.
 - Validation over a full year (spec default) instead of 2 months: about 30 h on the VM.
 - DVC remote: needs the VM SSH host and data-disk path. Until then the PC master is the
   reference.
-- D-Flow FM: spin-up, calibration and the FES2022 trial are done. Next: the storm campaign
-  (`campaigns/dflowfm_storms_2020_2023.yaml`, Manning 0.030, FES2022, ERA5 meteo, barrier
-  closing through BMI) and the validation run.
+- D-Flow FM: spin-up, calibration, the FES2022 trial, validation and storms are done and stored.
+- Storm surge peaks 0.2–0.5 m short in both models: check the GTSM residual at the boundary and
+  the wind drag before a storm-specific calibration.

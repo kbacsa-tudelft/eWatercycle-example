@@ -63,7 +63,8 @@ def main() -> None:
     errors, lines = 0, []
     with tempfile.TemporaryDirectory() as profile:
         for name, rel in targets:
-            url = (DASHBOARD / rel.split("#")[0]).as_uri() + ("#" + rel.split("#")[1] if "#" in rel else "")
+            page, _, anchor = rel.partition("#")
+            url = (DASHBOARD / page).as_uri() + (f"#{anchor}" if anchor else "")
             msgs = load(chrome, url, a.out / f"{name}.png", Path(profile))
             bad = [m for m in msgs if ERROR.search(m[0]) and not TILES.search(" ".join(m))]
             tiles = sum(bool(TILES.search(" ".join(m))) for m in msgs)

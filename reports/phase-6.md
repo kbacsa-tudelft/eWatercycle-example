@@ -3,8 +3,10 @@
 Date: 2026-12-03, D-Flow FM update 2026-12-23 · Machine: personal computer (Fedora Linux, 8
 cores) · Status: **interim**. Up to 2026-12-03 the model results were from SFINCS, the stand-in
 for D-Flow FM; the D-Flow FM update (section "D-Flow FM update" below) adds the D-Flow FM setup
-figure, D-Flow FM field runs and animations, and the offline browser check. Storm figures and
-animations cover the three Phase 5 events (Ciara, Corrie, Pia).
+figure, D-Flow FM field runs and animations, and the offline browser check. Since the D-Flow FM
+validation and storm runs were stored (2026-12-23), the dashboard defaults to D-Flow FM, and the storm
+figures and storm table show D-Flow FM. Storm figures and animations cover the three Phase 5
+events (Ciara, Corrie, Pia).
 
 ## What was done
 
@@ -81,17 +83,21 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 13 m
 | Check | Result |
 | --- | --- |
 | All figures regenerate from scratch for the calibration and validation runs with one command | **Pass**: `dashboard --regenerate` remakes all 26 runs, the comparison, the field maps, the storm table, the storm figures and the map animations (13 min on 2026-12-23, most of it resampling the four D-Flow FM field runs for the animations; 4 min with SFINCS only). |
-| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 39 files on 2026-12-23 (26 stored runs, 9 field runs, 1 comparison, 3 storm events). |
-| Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Pass in Chrome**: `scripts/check_dashboard_offline.py` opens all 8 pages and the map from `file://` in Google Chrome for Testing 156 (headless) with all network traffic blocked, and reads the console: 0 messages, 0 errors (`reports/figures/dashboard_check/`, with screenshots). Only the map's basemap stays grey offline; all data layers are local. **Firefox**: rendered from `file://` in headless Firefox on 2026-12-03, console not read (no Firefox automation on the PC). |
-| Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for the 18 runs. Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
-| Storing a new run updates the dashboard without manual steps | **Pass**: exercised on 2026-12-21 (D-Flow FM calibration) and 2026-12-23 (FES2022 trial): `--store` rebuilt the dashboard, which then listed all 26 master runs. |
+| Every figure folder has `captions.md` with run id, period and data sources | **Pass**: 48 files on 2026-12-23 (34 stored runs, 9 field runs, 2 comparisons, 3 storm events). |
+| Dashboard opens from disk in Chrome and Firefox with the network off, without console errors | **Pass in Chrome**: `scripts/check_dashboard_offline.py` opens all 8 pages and the map from `file://` in Google Chrome for Testing 156 (headless) with all network traffic blocked, and reads the console: 0 messages, 0 errors (`reports/figures/dashboard_check/`, with screenshots; repeated after the D-Flow FM storms and validation were added, again 0 errors). Only the map's basemap stays grey offline; all data layers are local. **Firefox**: rendered from `file://` in headless Firefox on 2026-12-03, console not read (no Firefox automation on the PC). |
+| Every run in `/runs/` on the Overview page; every figure within two clicks | **Pass** for all 34 runs (2026-12-23). Charts and images are one click away. Per-run PNG and SVG files are reached through the run's "folder" link, or from the gauge popups on the map. |
+| Storing a new run updates the dashboard without manual steps | **Pass**: exercised on 2026-12-21 (D-Flow FM calibration) and 2026-12-23 (FES2022 trial; D-Flow FM storms and validation): `--store` rebuilt the dashboard, which then listed all 34 master runs. |
 
 ## Findings
 
-- **Tide too small at the boundary.** Validation (Jul–Aug 2021) meets the M2 targets at 0 of
-  9 gauges. Calibration meets them at 1 of 9. Phase errors are mostly within 10°, but the
-  tide is 24–40 cm too small at most gauges. RMSE at Vlissingen is 0.34 m and at Hansweert
-  0.36 m (target 0.15 m). This is visible on the Stations, Constituents and Skill pages.
+- **Tide too small at the boundary.** SFINCS validation (Jul–Aug 2021) meets the M2 targets at
+  0 of 9 gauges, calibration at 1 of 9; the tide is 24–40 cm too small at most gauges, RMSE
+  Vlissingen 0.34 m and Hansweert 0.36 m (target 0.15 m). D-Flow FM with FES2022 (the dashboard
+  default, `compare_run_20261221_003_vs_run_20261223_009`) is about the same: 0 of 9, M2 14–34
+  cm short, RMSE 0.31 / 0.32 m. This is visible on the Stations, Constituents and Skill pages.
+- **Storms with the barrier closing.** The D-Flow FM storm figures show the Oosterscheldekering
+  closure at Roompot and Stavenisse. The surge panel at Stavenisse is not valid while only one of
+  the storm run and its twin is closed (Phase 5 report): Ciara shows a 3.9 m spike there.
 - **Wet cells at low tide near Saeftinghe.** A few cells hold high water while the rest of the
   estuary is at low tide. This is probably water trapped in low ground behind higher land in
   the 200 m grid. Not investigated.
@@ -124,8 +130,9 @@ python -m zeeland.analysis.dashboard --regenerate [--single-file]   # about 13 m
 ## Open items
 
 - Firefox: read the console with the network off (manual; only Chrome is automated).
-- Default dashboard selection and setup page follow the latest run comparison, still the SFINCS
-  calibration vs validation. After the D-Flow FM validation (VM) is stored:
-  `python -m zeeland.analysis.figures --compare run_20261221_003 <validation run>` and rebuild.
-- Storm figures and the storm skill table switch to D-Flow FM once the D-Flow FM storm campaign
-  (VM) is stored.
+- Done 2026-12-23: the D-Flow FM calibration vs validation comparison
+  (`compare_run_20261221_003_vs_run_20261223_009`) is the dashboard default, so the setup page
+  shows D-Flow FM; the storm figures (`figures --storm <event>`) and the storm table show the
+  D-Flow FM storm pairs. `dashboard` without `--regenerate` only makes missing figures:
+  after storing new storm pairs, rerun `figures --storm <event>` (or `--regenerate`).
+- Saeftinghe wet cells at low tide: not investigated.

@@ -4,6 +4,8 @@ Storm run: tide_surge boundary + ERA5 wind and pressure; twin: tide only (same w
 
 ## ciara_2020 (run_20261223_003 vs run_20261223_004)
 
+Barrier closed in both runs: the twin reopens on its own levels, at a different time from the storm run, so the surge columns at Stavenisse (inside) are not valid; its peak and RMSE are (decision log 2026-12-23).
+
 | Gauge                             |   Peak obs (m) |   Peak model (m) |   Peak error (m) |   Timing (min) |   Surge peak obs (m) |   Surge peak model (m) |   Surge RMSE (m) |   RMSE storm run (m) |   RMSE tide run (m) |
 |:----------------------------------|---------------:|-----------------:|-----------------:|---------------:|---------------------:|-----------------------:|-----------------:|---------------------:|--------------------:|
 | Vlissingen                        |           3.59 |             3.01 |            -0.58 |         -10.00 |                 1.75 |                   1.51 |             0.12 |                 0.26 |                0.64 |
@@ -18,6 +20,8 @@ Storm run: tide_surge boundary + ERA5 wind and pressure; twin: tide only (same w
 
 ## corrie_2022 (run_20261223_005 vs run_20261223_006)
 
+Barrier closed in both runs: the twin reopens on its own levels, at a different time from the storm run, so the surge columns at Stavenisse (inside) are not valid; its peak and RMSE are (decision log 2026-12-23).
+
 | Gauge                             |   Peak obs (m) |   Peak model (m) |   Peak error (m) |   Timing (min) |   Surge peak obs (m) |   Surge peak model (m) |   Surge RMSE (m) |   RMSE storm run (m) |   RMSE tide run (m) |
 |:----------------------------------|---------------:|-----------------:|-----------------:|---------------:|---------------------:|-----------------------:|-----------------:|---------------------:|--------------------:|
 | Vlissingen                        |           3.57 |             2.85 |            -0.72 |          20.00 |                 1.48 |                   1.31 |             0.12 |                 0.29 |                0.56 |
@@ -31,6 +35,8 @@ Storm run: tide_surge boundary + ERA5 wind and pressure; twin: tide only (same w
 | Brouwersdam Brouwershavense Gat 2 |           3.00 |             2.47 |            -0.53 |          40.00 |                 1.53 |                   1.22 |             0.12 |                 0.20 |                0.52 |
 
 ## pia_2023 (run_20261223_007 vs run_20261223_008)
+
+Barrier closed in both runs: the twin reopens on its own levels, at a different time from the storm run, so the surge columns at Stavenisse (inside) are not valid; its peak and RMSE are (decision log 2026-12-23).
 
 | Gauge                             |   Peak obs (m) |   Peak model (m) |   Peak error (m) |   Timing (min) |   Surge peak obs (m) |   Surge peak model (m) |   Surge RMSE (m) |   RMSE storm run (m) |   RMSE tide run (m) |
 |:----------------------------------|---------------:|-----------------:|-----------------:|---------------:|---------------------:|-----------------------:|-----------------:|---------------------:|--------------------:|

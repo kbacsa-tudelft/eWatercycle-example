@@ -14,7 +14,8 @@ on the same window (provenance attribute `event`; the storm run has `meteo` othe
 - RMSE of the storm run and of the twin against the observed water level.
 Gauges behind or at the Oosterscheldekering are flagged when the barrier stays open in the
 model (SFINCS, or D-Flow FM without closure control): it was closed during all three events
-(decision log). D-Flow FM storm runs with closure control are judged there too.
+(decision log). D-Flow FM storm runs with closure control are judged there too, except for the
+surge at Stavenisse: the twin closes at the same time but reopens on its own levels.
 """
 
 import argparse
@@ -31,6 +32,11 @@ from zeeland.model.tide import SETTINGS
 OUT = REPO_ROOT / "reports" / "figures" / "phase5"
 BARRIER_GAUGES = ("oosterschelde.roompotsluis.buiten", "stavenisse")
 PEAK_SEARCH = pd.Timedelta("12h")
+INSIDE_NOTE = (
+    "Barrier closed in both runs: the twin reopens on its own levels, at a different time from "
+    "the storm run, so the surge columns at Stavenisse (inside) are not valid; its peak and RMSE "
+    "are (decision log 2026-12-23)."
+)
 
 
 def event_pairs() -> dict[str, dict[str, str]]:
@@ -129,6 +135,8 @@ def write_tables(out=OUT) -> pd.DataFrame:
     ]
     for event, t in df.groupby("event", sort=False):
         lines += [f"## {event} ({t['storm_run'].iloc[0]} vs {t['tide_run'].iloc[0]})", ""]
+        if barrier_closes(t["storm_run"].iloc[0]):
+            lines += [INSIDE_NOTE, ""]
         md = pd.DataFrame(
             {
                 "Gauge": t["station"] + np.where(t["barrier_affected"], " *", ""),

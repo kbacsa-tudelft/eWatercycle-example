@@ -1,9 +1,12 @@
 # Phase 4 report: model (SFINCS placeholder), eWaterCycle plugin
 
-Date: 2026-12-01 · Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**.
-SFINCS stands in for D-Flow FM until a Deltares build is available (decision log). The
-bathymetry, domain, boundary points, observation points and validation code are model
-independent and carry over to D-Flow FM.
+Date: 2026-12-01, D-Flow FM sections 2026-12-08 to 2026-12-10, open items updated 2026-12-23 ·
+Machine: personal computer (Fedora Linux, 8 cores) · Status: **interim**. The first sections
+describe SFINCS, which stood in for D-Flow FM until a Deltares build was available (decision
+log). From "D-Flow FM build" on, the report covers D-Flow FM (built 2026-12-08, Stages A-C
+passed); all Phase 5 and 6 work since 2026-12-10 uses D-Flow FM. The bathymetry, domain,
+boundary points, observation points and validation code are model independent and are shared
+by both models.
 
 ## What was done
 
@@ -310,7 +313,8 @@ D-Flow FM interpolates every computational step).
   those need the basins behind the dams in the grid and the dams as D-Flow FM fixed weirs (crest
   levels) or dam breaks, or a Rijkswaterstaat schematisation.
 - The Oosterscheldekering is schematic: OSM positions, one gate per opening, the same derived sill
-  level for all three openings.
+  level for all three openings. With it the Stavenisse M2 phase is about 13° early (Phase 5), and
+  the closure rule (perfect forecast, 3 h ahead) closes about 2 h before the real barrier.
 - Small harbour basins with entrances under about 50 m are left out.
 
 ## Open items
@@ -324,4 +328,5 @@ D-Flow FM interpolates every computational step).
 - Push the patched D-Flow FM image to GHCR and pin its digest in `environment/dflowfm.image`
   (owner; until then the pin is a local image id).
 - VLIZ reply on the Zeeschelde bathymetry (owner).
-- Tide-only boundary (FES) for Phase 5 calibration; the current boundary includes surge.
+- ~~Tide-only boundary (FES) for Phase 5 calibration~~: done (`tide` boundary kind, FES2022
+  default since 2026-12-23).
