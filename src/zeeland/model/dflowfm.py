@@ -275,7 +275,7 @@ def write_case(
     cfg: dict,
     boundary: str = "bc",
     levels: str = "total",
-    tide_model: str = "fes2014",
+    tide_model: str | None = None,
     meteo: bool = False,
     manning: float | None = None,
     map_interval: float | None = None,
@@ -283,6 +283,7 @@ def write_case(
     if boundary not in ("bc", "constant", "realtime"):
         raise ValueError(f"unknown boundary kind {boundary!r}")
     d = cfg["dflowfm"]["case"]
+    tide_model = tide_model or d.get("tide_model", "fes2014")
     case.mkdir(parents=True, exist_ok=True)
     ref = pd.Timestamp(start)
     end = ref + pd.Timedelta(days=days)

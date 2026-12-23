@@ -93,7 +93,7 @@ def run_dflowfm(spec: dict, run_dir: Path, cpuset: str, cfg: dict, log) -> tuple
         cfg,
         boundary="realtime",
         levels=spec.get("boundary", "tide"),
-        tide_model=spec.get("tide_model", "fes2014"),
+        tide_model=spec.get("tide_model"),  # None: config default
         meteo=bool(spec.get("meteo")),
         manning=spec.get("parameters", {}).get("manning"),
         map_interval=spec.get("map_interval"),

@@ -1,0 +1,1150 @@
+{
+ "run_20261221_003": {
+  "label": "dfm n0.030",
+  "tide_model": "FES2014",
+  "roughness": "uniform Manning 0.03 s m-1/3",
+  "m2_cost_m": 0.2459293539628042,
+  "errors": {
+   "vlissingen": {
+    "M2": {
+     "amp_obs_m": 1.5791615955773621,
+     "amp_model_m": 1.3110868868918395,
+     "phase_obs_deg": 22.84546152481736,
+     "phase_model_deg": 25.410457628881584,
+     "amp_err_m": -0.26807470868552263,
+     "phase_err_deg": 2.564996104064221
+    },
+    "S2": {
+     "amp_obs_m": 0.7200096368462903,
+     "amp_model_m": 0.5736421229529275,
+     "phase_obs_deg": 91.61326514729436,
+     "phase_model_deg": 97.70095893937875,
+     "amp_err_m": -0.14636751389336278,
+     "phase_err_deg": 6.087693792084394
+    },
+    "M4": {
+     "amp_obs_m": 0.09249565963884787,
+     "amp_model_m": 0.0552648542880081,
+     "phase_obs_deg": 36.32813339011587,
+     "phase_model_deg": 51.38029221305426,
+     "amp_err_m": -0.03723080535083977,
+     "phase_err_deg": 15.052158822938395
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "terneuzen": {
+    "M2": {
+     "amp_obs_m": 1.7032133399158764,
+     "amp_model_m": 1.446660675100475,
+     "phase_obs_deg": 33.11049765142245,
+     "phase_model_deg": 34.89846450298405,
+     "amp_err_m": -0.2565526648154015,
+     "phase_err_deg": 1.787966851561606
+    },
+    "S2": {
+     "amp_obs_m": 0.7727477741160677,
+     "amp_model_m": 0.6215694055720961,
+     "phase_obs_deg": 103.39013305844402,
+     "phase_model_deg": 109.82299571224225,
+     "amp_err_m": -0.1511783685439716,
+     "phase_err_deg": 6.4328626537982245
+    },
+    "M4": {
+     "amp_obs_m": 0.0870784757653808,
+     "amp_model_m": 0.048112648567021556,
+     "phase_obs_deg": 48.504275009027964,
+     "phase_model_deg": 76.3801511489638,
+     "amp_err_m": -0.03896582719835925,
+     "phase_err_deg": 27.875876139935826
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "hansweert": {
+    "M2": {
+     "amp_obs_m": 1.8213200848101454,
+     "amp_model_m": 1.5970023251228471,
+     "phase_obs_deg": 43.17257114420203,
+     "phase_model_deg": 43.55020876750556,
+     "amp_err_m": -0.22431775968729828,
+     "phase_err_deg": 0.3776376233035421
+    },
+    "S2": {
+     "amp_obs_m": 0.8168017309422891,
+     "amp_model_m": 0.6759337659911907,
+     "phase_obs_deg": 114.57002920941123,
+     "phase_model_deg": 121.48171127374128,
+     "amp_err_m": -0.14086796495109843,
+     "phase_err_deg": 6.911682064330051
+    },
+    "M4": {
+     "amp_obs_m": 0.0752525926129342,
+     "amp_model_m": 0.04985895955942317,
+     "phase_obs_deg": 72.62702943235946,
+     "phase_model_deg": 114.65272841366901,
+     "amp_err_m": -0.025393633053511028,
+     "phase_err_deg": 42.025698981309546
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "rilland.bath": {
+    "M2": {
+     "amp_obs_m": 1.959367690909133,
+     "amp_model_m": 1.735002910668115,
+     "phase_obs_deg": 54.03138346060861,
+     "phase_model_deg": 49.081740998328485,
+     "amp_err_m": -0.22436478024101802,
+     "phase_err_deg": -4.94964246228011
+    },
+    "S2": {
+     "amp_obs_m": 0.8727974589086676,
+     "amp_model_m": 0.7320113330033432,
+     "phase_obs_deg": 126.44997965520922,
+     "phase_model_deg": 129.00015182536362,
+     "amp_err_m": -0.14078612590532436,
+     "phase_err_deg": 2.550172170154383
+    },
+    "M4": {
+     "amp_obs_m": 0.07022673916516722,
+     "amp_model_m": 0.05766347363519977,
+     "phase_obs_deg": 89.7405797824789,
+     "phase_model_deg": 138.83911419497133,
+     "amp_err_m": -0.012563265529967456,
+     "phase_err_deg": 49.09853441249243
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "oosterschelde.roompotsluis.buiten": {
+    "M2": {
+     "amp_obs_m": 1.2256100390911129,
+     "amp_model_m": 1.0147084381144507,
+     "phase_obs_deg": 28.08960761664591,
+     "phase_model_deg": 27.223091917854052,
+     "amp_err_m": -0.21090160097666222,
+     "phase_err_deg": -0.8665156987918579
+    },
+    "S2": {
+     "amp_obs_m": 0.5454553877706384,
+     "amp_model_m": 0.43970673197302057,
+     "phase_obs_deg": 96.27497814109542,
+     "phase_model_deg": 98.68133585663858,
+     "amp_err_m": -0.10574865579761783,
+     "phase_err_deg": 2.4063577155431517
+    },
+    "M4": {
+     "amp_obs_m": 0.0948813716655261,
+     "amp_model_m": 0.07310824511606209,
+     "phase_obs_deg": 44.51461399979283,
+     "phase_model_deg": 70.4848476745195,
+     "amp_err_m": -0.021773126549464006,
+     "phase_err_deg": 25.97023367472667
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "stavenisse": {
+    "M2": {
+     "amp_obs_m": 1.2394475666616105,
+     "amp_model_m": 1.1162767653686874,
+     "phase_obs_deg": 57.25750621159114,
+     "phase_model_deg": 46.70791259097479,
+     "amp_err_m": -0.12317080129292313,
+     "phase_err_deg": -10.54959362061635
+    },
+    "S2": {
+     "amp_obs_m": 0.5280650551433514,
+     "amp_model_m": 0.4674462715731512,
+     "phase_obs_deg": 130.29355721404332,
+     "phase_model_deg": 123.64508047808098,
+     "amp_err_m": -0.06061878357020023,
+     "phase_err_deg": -6.648476735962333
+    },
+    "M4": {
+     "amp_obs_m": 0.06040730215573642,
+     "amp_model_m": 0.07066768797003567,
+     "phase_obs_deg": 110.03862822726998,
+     "phase_model_deg": 130.7918122086571,
+     "amp_err_m": 0.01026038581429925,
+     "phase_err_deg": 20.75318398138711
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "cadzand.2": {
+    "M2": {
+     "amp_obs_m": 1.5180726996020657,
+     "amp_model_m": 1.2352637386302496,
+     "phase_obs_deg": 12.326295682433349,
+     "phase_model_deg": 15.304727122130155,
+     "amp_err_m": -0.28280896097181607,
+     "phase_err_deg": 2.9784314396968057
+    },
+    "S2": {
+     "amp_obs_m": 0.7019283697033749,
+     "amp_model_m": 0.5491599287080876,
+     "phase_obs_deg": 80.009084695941,
+     "phase_model_deg": 85.72577263756338,
+     "amp_err_m": -0.1527684409952873,
+     "phase_err_deg": 5.716687941622382
+    },
+    "M4": {
+     "amp_obs_m": 0.08383127100115235,
+     "amp_model_m": 0.05814914149914342,
+     "phase_obs_deg": 8.93110277224349,
+     "phase_model_deg": 22.642817770892655,
+     "amp_err_m": -0.025682129502008932,
+     "phase_err_deg": 13.711714998649171
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "westkapelle": {
+    "M2": {
+     "amp_obs_m": 1.386280712075953,
+     "amp_model_m": 1.1295013697719762,
+     "phase_obs_deg": 16.893292819274706,
+     "phase_model_deg": 15.592374333302235,
+     "amp_err_m": -0.2567793423039768,
+     "phase_err_deg": -1.3009184859724598
+    },
+    "S2": {
+     "amp_obs_m": 0.6368392899995187,
+     "amp_model_m": 0.499008585598888,
+     "phase_obs_deg": 84.54432689024938,
+     "phase_model_deg": 86.07522700686515,
+     "amp_err_m": -0.13783070440063067,
+     "phase_err_deg": 1.5309001166157827
+    },
+    "M4": {
+     "amp_obs_m": 0.0987580628212593,
+     "amp_model_m": 0.07016156528484352,
+     "phase_obs_deg": 14.80773628354512,
+     "phase_model_deg": 28.127509365565626,
+     "amp_err_m": -0.028596497536415785,
+     "phase_err_deg": 13.319773082020504
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "brouwersdam.brouwershavensegat.2": {
+    "M2": {
+     "amp_obs_m": 0.9884532900891817,
+     "amp_model_m": 0.8649640246688834,
+     "phase_obs_deg": 27.208923952864108,
+     "phase_model_deg": 26.30341434321721,
+     "amp_err_m": -0.12348926542029826,
+     "phase_err_deg": -0.9055096096469128
+    },
+    "S2": {
+     "amp_obs_m": 0.4344397120715951,
+     "amp_model_m": 0.38151368997409896,
+     "phase_obs_deg": 96.02708163492579,
+     "phase_model_deg": 97.27686296594109,
+     "amp_err_m": -0.05292602209749614,
+     "phase_err_deg": 1.2497813310152992
+    },
+    "M4": {
+     "amp_obs_m": 0.10957125762366346,
+     "amp_model_m": 0.10261627195794037,
+     "phase_obs_deg": 40.511159299790464,
+     "phase_model_deg": 60.634465190256215,
+     "amp_err_m": -0.006954985665723085,
+     "phase_err_deg": 20.12330589046576
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   }
+  }
+ },
+ "run_20261223_001": {
+  "label": "dfm n0.030 fes2022",
+  "tide_model": "FES2022",
+  "roughness": "uniform Manning 0.03 s m-1/3",
+  "m2_cost_m": 0.2158927144392445,
+  "errors": {
+   "vlissingen": {
+    "M2": {
+     "amp_obs_m": 1.5791615955773621,
+     "amp_model_m": 1.3462840805861616,
+     "phase_obs_deg": 22.84546152481736,
+     "phase_model_deg": 23.963376770906237,
+     "amp_err_m": -0.23287751499120057,
+     "phase_err_deg": 1.1179152460888702
+    },
+    "S2": {
+     "amp_obs_m": 0.7200096368462903,
+     "amp_model_m": 0.598589144251135,
+     "phase_obs_deg": 91.61326514729436,
+     "phase_model_deg": 96.69346445732977,
+     "amp_err_m": -0.1214204925951553,
+     "phase_err_deg": 5.080199310035425
+    },
+    "M4": {
+     "amp_obs_m": 0.09249565963884787,
+     "amp_model_m": 0.0753547072992596,
+     "phase_obs_deg": 36.32813339011587,
+     "phase_model_deg": 54.17876779395431,
+     "amp_err_m": -0.017140952339588275,
+     "phase_err_deg": 17.850634403838427
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "terneuzen": {
+    "M2": {
+     "amp_obs_m": 1.7032133399158764,
+     "amp_model_m": 1.4850213843036286,
+     "phase_obs_deg": 33.11049765142245,
+     "phase_model_deg": 33.76775724435998,
+     "amp_err_m": -0.2181919556122478,
+     "phase_err_deg": 0.6572595929375211
+    },
+    "S2": {
+     "amp_obs_m": 0.7727477741160677,
+     "amp_model_m": 0.6488878100691848,
+     "phase_obs_deg": 103.39013305844402,
+     "phase_model_deg": 108.87488437025162,
+     "amp_err_m": -0.12385996404688282,
+     "phase_err_deg": 5.4847513118075994
+    },
+    "M4": {
+     "amp_obs_m": 0.0870784757653808,
+     "amp_model_m": 0.06362507296743662,
+     "phase_obs_deg": 48.504275009027964,
+     "phase_model_deg": 83.35428398962516,
+     "amp_err_m": -0.02345340279794418,
+     "phase_err_deg": 34.85000898059718
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "hansweert": {
+    "M2": {
+     "amp_obs_m": 1.8213200848101454,
+     "amp_model_m": 1.6379211353810692,
+     "phase_obs_deg": 43.17257114420203,
+     "phase_model_deg": 42.6917455540213,
+     "amp_err_m": -0.1833989494290762,
+     "phase_err_deg": -0.48082559018072857
+    },
+    "S2": {
+     "amp_obs_m": 0.8168017309422891,
+     "amp_model_m": 0.7065383170834953,
+     "phase_obs_deg": 114.57002920941123,
+     "phase_model_deg": 120.35828027294384,
+     "amp_err_m": -0.11026341385879379,
+     "phase_err_deg": 5.788251063532613
+    },
+    "M4": {
+     "amp_obs_m": 0.0752525926129342,
+     "amp_model_m": 0.0674834951906415,
+     "phase_obs_deg": 72.62702943235946,
+     "phase_model_deg": 123.58898892896137,
+     "amp_err_m": -0.007769097422292703,
+     "phase_err_deg": 50.96195949660191
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "rilland.bath": {
+    "M2": {
+     "amp_obs_m": 1.959367690909133,
+     "amp_model_m": 1.7767489339677351,
+     "phase_obs_deg": 54.03138346060861,
+     "phase_model_deg": 48.31833664632167,
+     "amp_err_m": -0.18261875694139795,
+     "phase_err_deg": -5.71304681428694
+    },
+    "S2": {
+     "amp_obs_m": 0.8727974589086676,
+     "amp_model_m": 0.7646472300852432,
+     "phase_obs_deg": 126.44997965520922,
+     "phase_model_deg": 127.62116884683635,
+     "amp_err_m": -0.1081502288234244,
+     "phase_err_deg": 1.1711891916271497
+    },
+    "M4": {
+     "amp_obs_m": 0.07022673916516722,
+     "amp_model_m": 0.08184099839530494,
+     "phase_obs_deg": 89.7405797824789,
+     "phase_model_deg": 147.54436094149338,
+     "amp_err_m": 0.011614259230137716,
+     "phase_err_deg": 57.80378115901448
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "oosterschelde.roompotsluis.buiten": {
+    "M2": {
+     "amp_obs_m": 1.2256100390911129,
+     "amp_model_m": 1.0507378105076137,
+     "phase_obs_deg": 28.08960761664591,
+     "phase_model_deg": 26.122714366019757,
+     "amp_err_m": -0.17487222858349916,
+     "phase_err_deg": -1.966893250626157
+    },
+    "S2": {
+     "amp_obs_m": 0.5454553877706384,
+     "amp_model_m": 0.4583661017987413,
+     "phase_obs_deg": 96.27497814109542,
+     "phase_model_deg": 97.92070406536149,
+     "amp_err_m": -0.08708928597189708,
+     "phase_err_deg": 1.6457259242660598
+    },
+    "M4": {
+     "amp_obs_m": 0.0948813716655261,
+     "amp_model_m": 0.093294066476382,
+     "phase_obs_deg": 44.51461399979283,
+     "phase_model_deg": 70.57461515921452,
+     "amp_err_m": -0.0015873051891441003,
+     "phase_err_deg": 26.060001159421688
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "stavenisse": {
+    "M2": {
+     "amp_obs_m": 1.2394475666616105,
+     "amp_model_m": 1.1581769775119717,
+     "phase_obs_deg": 57.25750621159114,
+     "phase_model_deg": 46.413183724038745,
+     "amp_err_m": -0.0812705891496388,
+     "phase_err_deg": -10.844322487552404
+    },
+    "S2": {
+     "amp_obs_m": 0.5280650551433514,
+     "amp_model_m": 0.48688478237932686,
+     "phase_obs_deg": 130.29355721404332,
+     "phase_model_deg": 123.33474601913012,
+     "amp_err_m": -0.041180272764024584,
+     "phase_err_deg": -6.95881119491321
+    },
+    "M4": {
+     "amp_obs_m": 0.06040730215573642,
+     "amp_model_m": 0.07890019388830523,
+     "phase_obs_deg": 110.03862822726998,
+     "phase_model_deg": 133.20154191545532,
+     "amp_err_m": 0.01849289173256881,
+     "phase_err_deg": 23.16291368818534
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "cadzand.2": {
+    "M2": {
+     "amp_obs_m": 1.5180726996020657,
+     "amp_model_m": 1.2679969259439217,
+     "phase_obs_deg": 12.326295682433349,
+     "phase_model_deg": 13.592126738737148,
+     "amp_err_m": -0.25007577365814404,
+     "phase_err_deg": 1.2658310563037958
+    },
+    "S2": {
+     "amp_obs_m": 0.7019283697033749,
+     "amp_model_m": 0.5755009765464553,
+     "phase_obs_deg": 80.009084695941,
+     "phase_model_deg": 84.36951267616877,
+     "amp_err_m": -0.12642739315691964,
+     "phase_err_deg": 4.360427980227769
+    },
+    "M4": {
+     "amp_obs_m": 0.08383127100115235,
+     "amp_model_m": 0.08000690574306102,
+     "phase_obs_deg": 8.93110277224349,
+     "phase_model_deg": 25.667035807058856,
+     "amp_err_m": -0.003824365258091336,
+     "phase_err_deg": 16.73593303481536
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "westkapelle": {
+    "M2": {
+     "amp_obs_m": 1.386280712075953,
+     "amp_model_m": 1.1611942186224038,
+     "phase_obs_deg": 16.893292819274706,
+     "phase_model_deg": 14.095067777656402,
+     "amp_err_m": -0.22508649345354925,
+     "phase_err_deg": -2.798225041618309
+    },
+    "S2": {
+     "amp_obs_m": 0.6368392899995187,
+     "amp_model_m": 0.5222669137743561,
+     "phase_obs_deg": 84.54432689024938,
+     "phase_model_deg": 84.91580954730867,
+     "amp_err_m": -0.11457237622516259,
+     "phase_err_deg": 0.37148265705928907
+    },
+    "M4": {
+     "amp_obs_m": 0.0987580628212593,
+     "amp_model_m": 0.09120913087461917,
+     "phase_obs_deg": 14.80773628354512,
+     "phase_model_deg": 31.008431008208703,
+     "amp_err_m": -0.007548931946640136,
+     "phase_err_deg": 16.200694724663578
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "brouwersdam.brouwershavensegat.2": {
+    "M2": {
+     "amp_obs_m": 0.9884532900891817,
+     "amp_model_m": 0.9131858657215148,
+     "phase_obs_deg": 27.208923952864108,
+     "phase_model_deg": 25.20117410179066,
+     "amp_err_m": -0.07526742436766687,
+     "phase_err_deg": -2.0077498510734415
+    },
+    "S2": {
+     "amp_obs_m": 0.4344397120715951,
+     "amp_model_m": 0.4023413646188959,
+     "phase_obs_deg": 96.02708163492579,
+     "phase_model_deg": 96.71727112611944,
+     "amp_err_m": -0.03209834745269918,
+     "phase_err_deg": 0.6901894911936495
+    },
+    "M4": {
+     "amp_obs_m": 0.10957125762366346,
+     "amp_model_m": 0.12353951390198123,
+     "phase_obs_deg": 40.511159299790464,
+     "phase_model_deg": 61.41909139758447,
+     "amp_err_m": 0.01396825627831777,
+     "phase_err_deg": 20.907932097794003
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   }
+  }
+ },
+ "run_20261221_002": {
+  "label": "dfm n0.026",
+  "tide_model": "FES2014",
+  "roughness": "uniform Manning 0.026 s m-1/3",
+  "m2_cost_m": 0.24858956482334152,
+  "errors": {
+   "vlissingen": {
+    "M2": {
+     "amp_obs_m": 1.5791615955773621,
+     "amp_model_m": 1.3559185844094528,
+     "phase_obs_deg": 22.84546152481736,
+     "phase_model_deg": 22.68760467621507,
+     "amp_err_m": -0.22324301116790934,
+     "phase_err_deg": -0.1578568486022789
+    },
+    "S2": {
+     "amp_obs_m": 0.7200096368462903,
+     "amp_model_m": 0.5975440738512652,
+     "phase_obs_deg": 91.61326514729436,
+     "phase_model_deg": 94.9043221541718,
+     "amp_err_m": -0.12246556299502509,
+     "phase_err_deg": 3.291057006877452
+    },
+    "M4": {
+     "amp_obs_m": 0.09249565963884787,
+     "amp_model_m": 0.05841615091773415,
+     "phase_obs_deg": 36.32813339011587,
+     "phase_model_deg": 56.04662056242543,
+     "amp_err_m": -0.03407950872111372,
+     "phase_err_deg": 19.71848717230955
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "terneuzen": {
+    "M2": {
+     "amp_obs_m": 1.7032133399158764,
+     "amp_model_m": 1.5096917000300574,
+     "phase_obs_deg": 33.11049765142245,
+     "phase_model_deg": 30.733557697673984,
+     "amp_err_m": -0.19352163988581905,
+     "phase_err_deg": -2.3769399537484617
+    },
+    "S2": {
+     "amp_obs_m": 0.7727477741160677,
+     "amp_model_m": 0.6560851984463887,
+     "phase_obs_deg": 103.39013305844402,
+     "phase_model_deg": 105.34399543097234,
+     "amp_err_m": -0.11666257566967897,
+     "phase_err_deg": 1.953862372528306
+    },
+    "M4": {
+     "amp_obs_m": 0.0870784757653808,
+     "amp_model_m": 0.05343409469299139,
+     "phase_obs_deg": 48.504275009027964,
+     "phase_model_deg": 85.21424301305534,
+     "amp_err_m": -0.033644381072389415,
+     "phase_err_deg": 36.70996800402736
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "hansweert": {
+    "M2": {
+     "amp_obs_m": 1.8213200848101454,
+     "amp_model_m": 1.674135672469655,
+     "phase_obs_deg": 43.17257114420203,
+     "phase_model_deg": 38.11636525520235,
+     "amp_err_m": -0.1471844123404904,
+     "phase_err_deg": -5.056205888999671
+    },
+    "S2": {
+     "amp_obs_m": 0.8168017309422891,
+     "amp_model_m": 0.7186253391351201,
+     "phase_obs_deg": 114.57002920941123,
+     "phase_model_deg": 115.28916604419308,
+     "amp_err_m": -0.09817639180716908,
+     "phase_err_deg": 0.7191368347818639
+    },
+    "M4": {
+     "amp_obs_m": 0.0752525926129342,
+     "amp_model_m": 0.06256556503646266,
+     "phase_obs_deg": 72.62702943235946,
+     "phase_model_deg": 122.15015796239136,
+     "amp_err_m": -0.01268702757647154,
+     "phase_err_deg": 49.5231285300319
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "rilland.bath": {
+    "M2": {
+     "amp_obs_m": 1.959367690909133,
+     "amp_model_m": 1.8198540228060844,
+     "phase_obs_deg": 54.03138346060861,
+     "phase_model_deg": 42.93955531153067,
+     "amp_err_m": -0.13951366810304866,
+     "phase_err_deg": -11.09182814907794
+    },
+    "S2": {
+     "amp_obs_m": 0.8727974589086676,
+     "amp_model_m": 0.7787205073134125,
+     "phase_obs_deg": 126.44997965520922,
+     "phase_model_deg": 121.70651335682128,
+     "amp_err_m": -0.09407695159525509,
+     "phase_err_deg": -4.743466298387943
+    },
+    "M4": {
+     "amp_obs_m": 0.07022673916516722,
+     "amp_model_m": 0.07831141743944636,
+     "phase_obs_deg": 89.7405797824789,
+     "phase_model_deg": 143.99013476063814,
+     "amp_err_m": 0.008084678274279139,
+     "phase_err_deg": 54.24955497815924
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "oosterschelde.roompotsluis.buiten": {
+    "M2": {
+     "amp_obs_m": 1.2256100390911129,
+     "amp_model_m": 1.0385177604595148,
+     "phase_obs_deg": 28.08960761664591,
+     "phase_model_deg": 25.2641777045377,
+     "amp_err_m": -0.18709227863159805,
+     "phase_err_deg": -2.8254299121082056
+    },
+    "S2": {
+     "amp_obs_m": 0.5454553877706384,
+     "amp_model_m": 0.45227787737288294,
+     "phase_obs_deg": 96.27497814109542,
+     "phase_model_deg": 96.57055054033547,
+     "amp_err_m": -0.09317751039775546,
+     "phase_err_deg": 0.29557239924005785
+    },
+    "M4": {
+     "amp_obs_m": 0.0948813716655261,
+     "amp_model_m": 0.07806353324105253,
+     "phase_obs_deg": 44.51461399979283,
+     "phase_model_deg": 70.80092378716603,
+     "amp_err_m": -0.01681783842447357,
+     "phase_err_deg": 26.2863097873732
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "stavenisse": {
+    "M2": {
+     "amp_obs_m": 1.2394475666616105,
+     "amp_model_m": 1.151813785067795,
+     "phase_obs_deg": 57.25750621159114,
+     "phase_model_deg": 43.891807908613266,
+     "amp_err_m": -0.08763378159381552,
+     "phase_err_deg": -13.365698302977876
+    },
+    "S2": {
+     "amp_obs_m": 0.5280650551433514,
+     "amp_model_m": 0.48285913845243555,
+     "phase_obs_deg": 130.29355721404332,
+     "phase_model_deg": 120.89117961631557,
+     "amp_err_m": -0.04520591669091589,
+     "phase_err_deg": -9.402377597727764
+    },
+    "M4": {
+     "amp_obs_m": 0.06040730215573642,
+     "amp_model_m": 0.07961678848694359,
+     "phase_obs_deg": 110.03862822726998,
+     "phase_model_deg": 131.15290695900973,
+     "amp_err_m": 0.01920948633120717,
+     "phase_err_deg": 21.114278731739745
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "cadzand.2": {
+    "M2": {
+     "amp_obs_m": 1.5180726996020657,
+     "amp_model_m": 1.259539348286903,
+     "phase_obs_deg": 12.326295682433349,
+     "phase_model_deg": 13.92576618461845,
+     "amp_err_m": -0.25853335131516264,
+     "phase_err_deg": 1.5994705021851132
+    },
+    "S2": {
+     "amp_obs_m": 0.7019283697033749,
+     "amp_model_m": 0.5618794426846612,
+     "phase_obs_deg": 80.009084695941,
+     "phase_model_deg": 84.34079501098532,
+     "amp_err_m": -0.14004892701871374,
+     "phase_err_deg": 4.331710315044319
+    },
+    "M4": {
+     "amp_obs_m": 0.08383127100115235,
+     "amp_model_m": 0.057728371400906225,
+     "phase_obs_deg": 8.93110277224349,
+     "phase_model_deg": 25.564999527098003,
+     "amp_err_m": -0.02610289960024613,
+     "phase_err_deg": 16.633896754854504
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "westkapelle": {
+    "M2": {
+     "amp_obs_m": 1.386280712075953,
+     "amp_model_m": 1.1486128884708593,
+     "phase_obs_deg": 16.893292819274706,
+     "phase_model_deg": 14.338311252254025,
+     "amp_err_m": -0.23766782360509375,
+     "phase_err_deg": -2.5549815670206897
+    },
+    "S2": {
+     "amp_obs_m": 0.6368392899995187,
+     "amp_model_m": 0.5089347812322713,
+     "phase_obs_deg": 84.54432689024938,
+     "phase_model_deg": 84.81540791364083,
+     "amp_err_m": -0.12790450876724735,
+     "phase_err_deg": 0.2710810233914458
+    },
+    "M4": {
+     "amp_obs_m": 0.0987580628212593,
+     "amp_model_m": 0.071224056284059,
+     "phase_obs_deg": 14.80773628354512,
+     "phase_model_deg": 26.9602783838119,
+     "amp_err_m": -0.027534006537200298,
+     "phase_err_deg": 12.152542100266771
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "brouwersdam.brouwershavensegat.2": {
+    "M2": {
+     "amp_obs_m": 0.9884532900891817,
+     "amp_model_m": 0.8665511868075142,
+     "phase_obs_deg": 27.208923952864108,
+     "phase_model_deg": 25.949492482223555,
+     "amp_err_m": -0.1219021032816675,
+     "phase_err_deg": -1.2594314706405498
+    },
+    "S2": {
+     "amp_obs_m": 0.4344397120715951,
+     "amp_model_m": 0.38228429559222105,
+     "phase_obs_deg": 96.02708163492579,
+     "phase_model_deg": 96.88146010039596,
+     "amp_err_m": -0.05215541647937405,
+     "phase_err_deg": 0.8543784654701767
+    },
+    "M4": {
+     "amp_obs_m": 0.10957125762366346,
+     "amp_model_m": 0.10274105833036648,
+     "phase_obs_deg": 40.511159299790464,
+     "phase_model_deg": 60.22861432366795,
+     "amp_err_m": -0.006830199293296979,
+     "phase_err_deg": 19.717455023877477
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   }
+  }
+ },
+ "run_20261223_002": {
+  "label": "dfm n0.026 fes2022",
+  "tide_model": "FES2022",
+  "roughness": "uniform Manning 0.026 s m-1/3",
+  "m2_cost_m": 0.23717840334318924,
+  "errors": {
+   "vlissingen": {
+    "M2": {
+     "amp_obs_m": 1.5791615955773621,
+     "amp_model_m": 1.3931743995298211,
+     "phase_obs_deg": 22.84546152481736,
+     "phase_model_deg": 21.232717091972074,
+     "amp_err_m": -0.185987196047541,
+     "phase_err_deg": -1.6127444328452896
+    },
+    "S2": {
+     "amp_obs_m": 0.7200096368462903,
+     "amp_model_m": 0.6249965279381459,
+     "phase_obs_deg": 91.61326514729436,
+     "phase_model_deg": 93.81355927598577,
+     "amp_err_m": -0.0950131089081444,
+     "phase_err_deg": 2.200294128691411
+    },
+    "M4": {
+     "amp_obs_m": 0.09249565963884787,
+     "amp_model_m": 0.0792561259743254,
+     "phase_obs_deg": 36.32813339011587,
+     "phase_model_deg": 56.67857152190947,
+     "amp_err_m": -0.013239533664522476,
+     "phase_err_deg": 20.350438131793595
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "terneuzen": {
+    "M2": {
+     "amp_obs_m": 1.7032133399158764,
+     "amp_model_m": 1.550174212043732,
+     "phase_obs_deg": 33.11049765142245,
+     "phase_model_deg": 29.56425946200824,
+     "amp_err_m": -0.15303912787214435,
+     "phase_err_deg": -3.546238189414197
+    },
+    "S2": {
+     "amp_obs_m": 0.7727477741160677,
+     "amp_model_m": 0.6867137234313081,
+     "phase_obs_deg": 103.39013305844402,
+     "phase_model_deg": 104.24453909931485,
+     "amp_err_m": -0.08603405068475956,
+     "phase_err_deg": 0.8544060408708276
+    },
+    "M4": {
+     "amp_obs_m": 0.0870784757653808,
+     "amp_model_m": 0.0708261590103683,
+     "phase_obs_deg": 48.504275009027964,
+     "phase_model_deg": 89.67239647353152,
+     "amp_err_m": -0.0162523167550125,
+     "phase_err_deg": 41.16812146450354
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "hansweert": {
+    "M2": {
+     "amp_obs_m": 1.8213200848101454,
+     "amp_model_m": 1.7164939724731842,
+     "phase_obs_deg": 43.17257114420203,
+     "phase_model_deg": 37.16475233736082,
+     "amp_err_m": -0.10482611233696115,
+     "phase_err_deg": -6.007818806841215
+    },
+    "S2": {
+     "amp_obs_m": 0.8168017309422891,
+     "amp_model_m": 0.7528117723538054,
+     "phase_obs_deg": 114.57002920941123,
+     "phase_model_deg": 113.98227165983752,
+     "amp_err_m": -0.06398995858848378,
+     "phase_err_deg": -0.5877575495737233
+    },
+    "M4": {
+     "amp_obs_m": 0.0752525926129342,
+     "amp_model_m": 0.08487836883491397,
+     "phase_obs_deg": 72.62702943235946,
+     "phase_model_deg": 128.30184330956797,
+     "amp_err_m": 0.00962577622197977,
+     "phase_err_deg": 55.67481387720852
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "rilland.bath": {
+    "M2": {
+     "amp_obs_m": 1.959367690909133,
+     "amp_model_m": 1.861933442880659,
+     "phase_obs_deg": 54.03138346060861,
+     "phase_model_deg": 42.03464717861267,
+     "amp_err_m": -0.097434248028474,
+     "phase_err_deg": -11.996736281995936
+    },
+    "S2": {
+     "amp_obs_m": 0.8727974589086676,
+     "amp_model_m": 0.8150828295967646,
+     "phase_obs_deg": 126.44997965520922,
+     "phase_model_deg": 120.16080728769903,
+     "amp_err_m": -0.057714629311902965,
+     "phase_err_deg": -6.28917236751019
+    },
+    "M4": {
+     "amp_obs_m": 0.07022673916516722,
+     "amp_model_m": 0.1099956303866286,
+     "phase_obs_deg": 89.7405797824789,
+     "phase_model_deg": 149.40971138510056,
+     "amp_err_m": 0.03976889122146138,
+     "phase_err_deg": 59.66913160262166
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "oosterschelde.roompotsluis.buiten": {
+    "M2": {
+     "amp_obs_m": 1.2256100390911129,
+     "amp_model_m": 1.0755113566890593,
+     "phase_obs_deg": 28.08960761664591,
+     "phase_model_deg": 24.12299215266036,
+     "amp_err_m": -0.1500986824020536,
+     "phase_err_deg": -3.966615463985562
+    },
+    "S2": {
+     "amp_obs_m": 0.5454553877706384,
+     "amp_model_m": 0.47176249025303946,
+     "phase_obs_deg": 96.27497814109542,
+     "phase_model_deg": 95.74615595948688,
+     "amp_err_m": -0.07369289751759894,
+     "phase_err_deg": -0.5288221816085183
+    },
+    "M4": {
+     "amp_obs_m": 0.0948813716655261,
+     "amp_model_m": 0.09875849113015853,
+     "phase_obs_deg": 44.51461399979283,
+     "phase_model_deg": 70.20871141228821,
+     "amp_err_m": 0.003877119464632428,
+     "phase_err_deg": 25.69409741249538
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "stavenisse": {
+    "M2": {
+     "amp_obs_m": 1.2394475666616105,
+     "amp_model_m": 1.1940148789183047,
+     "phase_obs_deg": 57.25750621159114,
+     "phase_model_deg": 43.587712623960684,
+     "amp_err_m": -0.04543268774330578,
+     "phase_err_deg": -13.669793587630465
+    },
+    "S2": {
+     "amp_obs_m": 0.5280650551433514,
+     "amp_model_m": 0.504268650845213,
+     "phase_obs_deg": 130.29355721404332,
+     "phase_model_deg": 120.44377564811964,
+     "amp_err_m": -0.02379640429813845,
+     "phase_err_deg": -9.849781565923678
+    },
+    "M4": {
+     "amp_obs_m": 0.06040730215573642,
+     "amp_model_m": 0.08753891425431705,
+     "phase_obs_deg": 110.03862822726998,
+     "phase_model_deg": 133.22239635402892,
+     "amp_err_m": 0.02713161209858063,
+     "phase_err_deg": 23.183768126758935
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "cadzand.2": {
+    "M2": {
+     "amp_obs_m": 1.5180726996020657,
+     "amp_model_m": 1.2937388984705478,
+     "phase_obs_deg": 12.326295682433349,
+     "phase_model_deg": 12.215543493586122,
+     "amp_err_m": -0.2243338011315179,
+     "phase_err_deg": -0.11075218884721494
+    },
+    "S2": {
+     "amp_obs_m": 0.7019283697033749,
+     "amp_model_m": 0.5896705942674845,
+     "phase_obs_deg": 80.009084695941,
+     "phase_model_deg": 82.96060545069257,
+     "amp_err_m": -0.11225777543589044,
+     "phase_err_deg": 2.9515207547515843
+    },
+    "M4": {
+     "amp_obs_m": 0.08383127100115235,
+     "amp_model_m": 0.08017292065246791,
+     "phase_obs_deg": 8.93110277224349,
+     "phase_model_deg": 26.74870092548664,
+     "amp_err_m": -0.003658350348684447,
+     "phase_err_deg": 17.817598153243154
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "westkapelle": {
+    "M2": {
+     "amp_obs_m": 1.386280712075953,
+     "amp_model_m": 1.1813393613936587,
+     "phase_obs_deg": 16.893292819274706,
+     "phase_model_deg": 12.836776347898875,
+     "amp_err_m": -0.20494135068229435,
+     "phase_err_deg": -4.056516471375829
+    },
+    "S2": {
+     "amp_obs_m": 0.6368392899995187,
+     "amp_model_m": 0.533241556177928,
+     "phase_obs_deg": 84.54432689024938,
+     "phase_model_deg": 83.59845989843126,
+     "amp_err_m": -0.10359773382159065,
+     "phase_err_deg": -0.9458669918181215
+    },
+    "M4": {
+     "amp_obs_m": 0.0987580628212593,
+     "amp_model_m": 0.09214853588392374,
+     "phase_obs_deg": 14.80773628354512,
+     "phase_model_deg": 29.27820546026759,
+     "amp_err_m": -0.006609526937335561,
+     "phase_err_deg": 14.470469176722474
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   },
+   "brouwersdam.brouwershavensegat.2": {
+    "M2": {
+     "amp_obs_m": 0.9884532900891817,
+     "amp_model_m": 0.9148625832179802,
+     "phase_obs_deg": 27.208923952864108,
+     "phase_model_deg": 24.85219709317205,
+     "amp_err_m": -0.0735907068712015,
+     "phase_err_deg": -2.35672685969206
+    },
+    "S2": {
+     "amp_obs_m": 0.4344397120715951,
+     "amp_model_m": 0.40322442364335026,
+     "phase_obs_deg": 96.02708163492579,
+     "phase_model_deg": 96.31817914411116,
+     "amp_err_m": -0.031215288428244836,
+     "phase_err_deg": 0.2910975091853629
+    },
+    "M4": {
+     "amp_obs_m": 0.10957125762366346,
+     "amp_model_m": 0.12362502576792413,
+     "phase_obs_deg": 40.511159299790464,
+     "phase_model_deg": 60.994107587445185,
+     "amp_err_m": 0.014053768144260667,
+     "phase_err_deg": 20.48294828765472
+    },
+    "analysis": {
+     "const_list": "springneap",
+     "n": 2447,
+     "days": 16.99
+    }
+   }
+  }
+ }
+}
