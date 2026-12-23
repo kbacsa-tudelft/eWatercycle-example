@@ -1,0 +1,19 @@
+run,run_id,period,station_id,station,rmse_m,bias_m,M2_amp_err_m,M2_phase_err_deg,S2_amp_err_m,S2_phase_err_deg,M2_amp_ok,M2_phase_ok,rmse_ok
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,vlissingen,Vlissingen,0.3259,-0.0114,-0.3702,-0.9033,-0.1061,2.6135,False,True,False
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,terneuzen,Terneuzen,0.3422,-0.0910,-0.3664,-1.5223,-0.1013,3.5677,False,True,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,hansweert,Hansweert,0.3397,-0.1201,-0.3412,-3.5248,-0.0869,3.4225,False,True,False
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,rilland.bath,"Rilland, Bath",0.4271,-0.1508,-0.3399,-9.4695,-0.0771,-1.6406,False,True,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,oosterschelde.roompotsluis.buiten,Oosterschelde Roompotsluis buiten,0.2739,-0.0006,-0.2900,-3.3768,-0.0791,-0.1062,False,True,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,stavenisse,Stavenisse,0.2910,0.0080,-0.1924,-13.0571,-0.0413,-8.0429,False,False,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,cadzand.2,"Cadzand, 2",0.3230,0.0011,-0.3658,0.2041,-0.1110,1.5016,False,True,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,westkapelle,Westkapelle,0.3139,-0.0012,-0.3460,-3.8501,-0.1011,-1.4203,False,True,
+run_20261223_010 dfm n0.030 validation fes2014,run_20261223_010,2021-07-01 to 2021-09-01,brouwersdam.brouwershavensegat.2,Brouwersdam Brouwershavense Gat 2,0.2156,-0.0289,-0.1841,-2.2049,-0.0504,0.8036,False,True,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,vlissingen,Vlissingen,0.3061,-0.0105,-0.3415,-2.1511,-0.0871,1.1377,False,True,False
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,terneuzen,Terneuzen,0.3222,-0.0885,-0.3319,-2.4594,-0.0801,2.1775,False,True,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,hansweert,Hansweert,0.3198,-0.1154,-0.3006,-4.1774,-0.0628,1.8244,False,True,False
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,rilland.bath,"Rilland, Bath",0.4094,-0.1433,-0.2957,-10.0236,-0.0509,-3.5492,False,False,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,oosterschelde.roompotsluis.buiten,Oosterschelde Roompotsluis buiten,0.2583,-0.0000,-0.2602,-4.1626,-0.0658,-1.5354,False,True,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,stavenisse,Stavenisse,0.2788,0.0125,-0.1518,-13.0538,-0.0262,-9.1289,False,False,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,cadzand.2,"Cadzand, 2",0.3051,0.0011,-0.3408,-1.2976,-0.0915,-0.3722,False,True,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,westkapelle,Westkapelle,0.3017,-0.0001,-0.3215,-5.0904,-0.0845,-3.1438,False,True,
+run_20261223_009 dfm n0.030 validation fes2022,run_20261223_009,2021-07-01 to 2021-09-01,brouwersdam.brouwershavensegat.2,Brouwersdam Brouwershavense Gat 2,0.1921,-0.0285,-0.1414,-2.9272,-0.0367,-0.6253,False,True,
